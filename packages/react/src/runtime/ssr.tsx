@@ -2,7 +2,11 @@ import type { EventName, ReactWebComponent, WebComponentProps } from '@lit/react
 import React, { Component, Fragment, JSXElementConstructor, ReactNode } from 'react';
 import { stringifyCSSProperties } from 'react-style-stringify';
 
-import { createComponent as createComponentWrapper, StencilReactComponent } from './create-component.js';
+import {
+  createComponent as createComponentWrapper,
+  StencilReactComponent,
+  withoutUnsafeProps,
+} from './create-component.js';
 import { possibleStandardNames } from './constants.js';
 
 const LOG_PREFIX = '[react-output-target]';
@@ -109,16 +113,24 @@ type MarkedSsrComponent = { [stencilSsrOptions]: ShallowComponentOptions };
 
 type AttributeValue = string | number | boolean | Record<string, unknown>;
 
+// Names go into the HTML unescaped, so a space, quote or `>` could add attributes or markup.
+const isValidAttributeName = (name: string) => /^[^\s\0"'<>\/=]+$/.test(name);
+
 // Splits props into attribute values (primitives, `style`) keyed by attribute name and
 // complex values applied as properties via `beforeHydrate`. `false` is dropped.
 const splitProps = (props: Record<string, unknown>, properties: Record<string, string>) => {
   const attributes: Record<string, AttributeValue> = {};
   const complexProps: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(props)) {
+  // Complex values go to `beforeHydrate`, so only primitive `on*` values can become handlers.
+  const safeProps = withoutUnsafeProps(props, (name) => Object.hasOwn(properties, name) || !isPrimitive(props[name]));
+  for (const [key, value] of Object.entries(safeProps)) {
     if (typeof value === 'boolean' && value === false) {
       continue;
     }
     const attributeName = possibleStandardNames[key as keyof typeof possibleStandardNames] || properties[key] || key;
+    if (!isValidAttributeName(attributeName)) {
+      continue;
+    }
     if (key === 'style' && typeof value === 'object' && value) {
       attributes[attributeName] = value as Record<string, unknown>;
       continue;

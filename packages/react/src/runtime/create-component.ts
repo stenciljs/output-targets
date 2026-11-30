@@ -63,16 +63,16 @@ const HTML_SINK_PROPS = new Set(['innerHTML', 'outerHTML']);
 
 /**
  * Drops anything a spread object could use to inject markup or script, since
- * `@lit/react` sets `innerHTML`/`outerHTML` as properties and React writes an
- * undeclared `on*` prop that isn't a function as an inline handler attribute.
+ * `innerHTML`/`outerHTML` get set as properties and an undeclared `on*` prop
+ * that isn't a function gets written as an inline handler attribute.
  */
-const withoutUnsafeProps = (props: Record<string, unknown>, elementClass: { prototype: object }) => {
+export const withoutUnsafeProps = (props: Record<string, unknown>, isDeclared: (name: string) => boolean) => {
   const safeProps: Record<string, unknown> = {};
   for (const [name, value] of Object.entries(props)) {
     if (HTML_SINK_PROPS.has(name)) {
       continue;
     }
-    if (/^on/i.test(name) && typeof value !== 'function' && !(name in elementClass.prototype)) {
+    if (/^on/i.test(name) && typeof value !== 'function' && !isDeclared(name)) {
       continue;
     }
     safeProps[name] = value;
@@ -149,7 +149,7 @@ export const createComponent = <
     );
 
     return React.createElement(ReactComponent, {
-      ...withoutUnsafeProps(restProps, options.elementClass),
+      ...withoutUnsafeProps(restProps, (name) => name in options.elementClass.prototype),
       ref: setRef,
     } as any);
   });
