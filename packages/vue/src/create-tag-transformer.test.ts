@@ -14,31 +14,37 @@ describe('createTagTransformer', () => {
       expect(out).toContain('let tagTransformer');
     });
 
-    it('re-exports from the library root for the lazy loader', () => {
+    it('keeps the standalone wrapper for the lazy loader, as v4 roots may not export setTagTransformer', () => {
       const out = createTagTransformer({ ...base, lazy: true, loaderModule: 'my-lib/dist/loader' });
-      expect(out).toContain(`export { setTagTransformer, transformTag } from 'my-lib';`);
-      expect(out).toContain('export const getTagTransformer = () => transformTag;');
+      expect(out).toContain(
+        `import { setTagTransformer as clientSetTagTransformer } from 'my-lib/components/index.js';`
+      );
+      expect(out).not.toContain(`from 'my-lib';`);
       expect(out).not.toContain('my-lib/dist/loader');
-      expect(out).not.toContain('let tagTransformer');
     });
   });
 
   describe('Stencil v5', () => {
     it('re-exports from the loader for the lazy loader', () => {
       const out = createTagTransformer({ ...base, isV5: true, lazy: true, loaderModule: 'my-lib/loader' });
-      expect(out).toContain(`export { setTagTransformer, transformTag } from 'my-lib/loader';`);
-      expect(out).not.toContain('let tagTransformer');
+      expect(out).toContain(`import { setTagTransformer as runtimeSetTagTransformer } from 'my-lib/loader';`);
+      expect(out).toContain(`export { transformTag } from 'my-lib/loader';`);
     });
 
     it('re-exports from the standalone export map entry', () => {
       const out = createTagTransformer({ ...base, isV5: true, exportMaps: true });
-      expect(out).toContain(`export { setTagTransformer, transformTag } from 'my-lib/standalone';`);
-      expect(out).not.toContain('let tagTransformer');
+      expect(out).toContain(`export { transformTag } from 'my-lib/standalone';`);
     });
 
     it('re-exports from the standalone index without export maps', () => {
       const out = createTagTransformer({ ...base, isV5: true });
-      expect(out).toContain(`export { setTagTransformer, transformTag } from 'my-lib/components/index.js';`);
+      expect(out).toContain(`export { transformTag } from 'my-lib/components/index.js';`);
+    });
+
+    it('only hands SSR the transformer the app set, not the runtime transformTag', () => {
+      const out = createTagTransformer({ ...base, isV5: true });
+      expect(out).toContain('export const getTagTransformer = () => tagTransformer;');
+      expect(out).not.toContain('() => transformTag');
     });
   });
 });

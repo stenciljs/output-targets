@@ -38,11 +38,6 @@ export async function vueProxyOutput(
 }
 
 /**
- * Whether the Stencil project generates a package.json `exports` map. Deep `dist/` imports are
- * blocked for consumers then, so the proxies import through the map's entries instead
- * (`<pkg>/<tag>`, `<pkg>/components`, `<pkg>/loader`, `<pkg>/standalone`).
- */
-/**
  * Whether the project is built with Stencil v5 (detected by its renamed output targets).
  */
 export function isStencilV5(config: Config): boolean {
@@ -51,6 +46,11 @@ export function isStencilV5(config: Config): boolean {
   );
 }
 
+/**
+ * Whether the Stencil project generates a package.json `exports` map. Deep `dist/` imports are
+ * blocked for consumers then, so the proxies import through the map's entries instead
+ * (`<pkg>/<tag>`, `<pkg>/components`, `<pkg>/loader`, `<pkg>/standalone`).
+ */
 export function usesExportMaps(config: Config): boolean {
   // Stencil v5 only: v4's map has no `./standalone` entry, and its root types aren't
   // guaranteed to export the component types.

@@ -80,15 +80,10 @@ export interface OutputTargetVue {
    * When enabled, a `tag-transformer.ts` is generated next to the proxies and its `transformTag`
    * is applied when rendering components. Call its `setTagTransformer` before components render.
    *
-   * - Stencil v5: re-exports `setTagTransformer` / `transformTag` from the library's loader
-   *   (lazy) or standalone entry - nothing else to do.
-   * - Stencil v4 with `includeImportCustomElements`: wraps the standalone build's `setTagTransformer`.
-   * - Stencil v4 lazy loader: re-exports them from the root entry of your component library,
-   *   so you must export them there:
-   * ```ts
-   * // src/index.ts
-   * export { setTagTransformer, transformTag } from '@stencil/core';
-   * ```
+   * - Stencil v5: uses `transformTag` from the library's loader (lazy) or standalone entry and
+   *   wraps its `setTagTransformer` - nothing else to do.
+   * - Stencil v4: wraps the standalone build's `setTagTransformer`. With the lazy loader, also
+   *   set the transformer on the lazy runtime (v4's loader doesn't export it).
    *
    * @default false
    */

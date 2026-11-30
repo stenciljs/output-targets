@@ -29,7 +29,8 @@ export const vueOutputTarget = (outputTarget: OutputTargetVue): OutputTargetCust
         stencilPackageName: outputTarget.componentCorePackage,
         customElementsDir,
         exportMaps: usesExportMaps(config),
-        lazy: !outputTarget.includeImportCustomElements,
+        // mirrors how the proxies pick between the loader and standalone imports
+        lazy: outputTarget.includeDefineCustomElements !== false && !outputTarget.includeImportCustomElements,
         loaderModule: getPathToCorePackageLoader(config, outputTarget),
         isV5: isStencilV5(config),
       });
