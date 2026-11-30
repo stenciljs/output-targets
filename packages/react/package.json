@@ -85,7 +85,7 @@
   },
   "peerDependenciesMeta": {
     "@stencil/core": {
-      "optional": false
+      "optional": true
     },
     "react": {
       "optional": false
