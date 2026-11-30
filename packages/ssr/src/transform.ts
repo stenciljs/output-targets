@@ -10,6 +10,7 @@ import {
   styleObjectToPlain,
   serializeScopedComponent,
   serializeShadowComponent,
+  SAFE_PROPS_HELPER,
   parseSimpleObjectExpression,
   removeComments,
   resolveVariable,
@@ -293,7 +294,7 @@ export async function transform(
          *
          * ```ts
          * const MyComponent$0 = ({ children, ...props }) => {
-         *   return (<my-component class="hydrated my-8 sc-my-component-h" ... {...props}>
+         *   return (<my-component class="hydrated my-8 sc-my-component-h" ... {...stencilSafeProps$(props)}>
          *     <template shadowrootmode="open" dangerouslySetInnerHTML={{ __html: `...` }}></template>
          *     {children}
          *   </my-component>)
@@ -317,7 +318,7 @@ export async function transform(
          *       ssr: false,
          *       loading: () => {
          *         return (<>
-         *           ${htmlToJsxWithStyleObject(cmpTag, styleObject).slice(0, -1)} suppressHydrationWarning={true} {...props}>
+         *           ${htmlToJsxWithStyleObject(cmpTag, styleObject).slice(0, -1)} suppressHydrationWarning={true} {...stencilSafeProps$(props)}>
          *             <template shadowrootmode="open" suppressHydrationWarning={true} dangerouslySetInnerHTML={{ __html: \`${__html}\` }}></template>
          *             {children}
          *           ${htmlToJsxWithStyleObject(cmpEndTag)}
@@ -445,7 +446,10 @@ export async function transform(
       : '';
 
   const isDev = jsxImportReferences.some((ref) => ref.includes('jsxDEV'));
-  const result = await esbuildTransform(nextImports + componentDeclarations.join(NEW_LINE), {
+  // A module that already went through another `stencilSSR()` instance declares the helper.
+  const safePropsHelper =
+    componentDeclarations.length > 0 && !/^const stencilSafeProps\$ =/m.test(code) ? SAFE_PROPS_HELPER : '';
+  const result = await esbuildTransform([nextImports, safePropsHelper, ...componentDeclarations].join(NEW_LINE), {
     loader: 'jsx',
     jsx: 'automatic', // Use React 17+ JSX transform
     format: 'esm',

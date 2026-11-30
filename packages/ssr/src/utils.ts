@@ -11,6 +11,15 @@ export interface StyleObject {
 
 const suppressHydrationWarning = 'suppressHydrationWarning={true}';
 
+// Emitted into each transformed module. Drops spread props that React would turn into markup or an
+// inline handler on a custom element.
+export const SAFE_PROPS_HELPER = `const stencilSafeProps$ = (props) => Object.fromEntries(
+  Object.entries(props).filter(
+    ([name, value]) =>
+      name !== 'innerHTML' && name !== 'outerHTML' && !(/^on/i.test(name) && typeof value !== 'function')
+  )
+);`;
+
 /**
  * Convert a style object expression to a plain JavaScript object
  * @param {Object} objectExpression - recast AST ObjectExpression node
@@ -254,7 +263,7 @@ export function serializeScopedComponent(
      return (<div style={{ display: 'contents' }} ${suppressHydrationWarning}>
        <style href={${JSON.stringify(styleId)}} precedence="stencil" id={${JSON.stringify(tagName)}} dangerouslySetInnerHTML={{ __html: ${JSON.stringify(styles.join('\n'))} }} />
 
-       ${cmpTag} {...props} ${suppressHydrationWarning} dangerouslySetInnerHTML={{ __html: \`${__html}\` }} />
+       ${cmpTag} {...stencilSafeProps$(props)} ${suppressHydrationWarning} dangerouslySetInnerHTML={{ __html: \`${__html}\` }} />
      </div>)
    }\n`;
 
@@ -348,7 +357,7 @@ export function serializeShadowComponent(
    */
   if (strategy === 'react') {
     return `const ${identifier} = ({ children, ...props }) => {
-      return ${htmlToJsxWithStyleObject(cmpTag, styleObject).slice(0, -1)} ${suppressHydrationWarning} {...props}>
+      return ${htmlToJsxWithStyleObject(cmpTag, styleObject).slice(0, -1)} ${suppressHydrationWarning} {...stencilSafeProps$(props)}>
         <template ${serializedTemplateAttributes}></template>
         {children}
       ${htmlToJsxWithStyleObject(cmpEndTag)}
@@ -413,7 +422,7 @@ export function serializeShadowComponent(
 
     return (
       <div style={{ display: 'contents' }} ${suppressHydrationWarning}>
-        ${htmlToJsxWithStyleObject(cmpTag, styleObject).slice(0, -1)} ${suppressHydrationWarning} {...props}>
+        ${htmlToJsxWithStyleObject(cmpTag, styleObject).slice(0, -1)} ${suppressHydrationWarning} {...stencilSafeProps$(props)}>
           <template ${serializedTemplateAttributes}></template>
           {children}
         ${htmlToJsxWithStyleObject(cmpEndTag)}

@@ -8,8 +8,13 @@ import { MyComponent, MyComponentDelegatesFocus, MyCounter, MyList, MyListItem }
 import { jsxDEV } from "react/jsx-dev-runtime";
 
 
+const stencilSafeProps$ = (props) => Object.fromEntries(
+  Object.entries(props).filter(
+    ([name, value]) => name !== "innerHTML" && name !== "outerHTML" && !(/^on/i.test(name) && typeof value !== "function")
+  )
+);
 const MyComponent$0 = ({ children, ...props }) => {
-  return /* @__PURE__ */ jsxDEV("my-component", { class: "hydrated sc-my-component-h", first: "John", last: "Doe", middle: "William", "s-id": "9", suppressHydrationWarning: true, ...props, children: [
+  return /* @__PURE__ */ jsxDEV("my-component", { class: "hydrated sc-my-component-h", first: "John", last: "Doe", middle: "William", "s-id": "9", suppressHydrationWarning: true, ...stencilSafeProps$(props), children: [
     /* @__PURE__ */ jsxDEV("template", { shadowrootmode: "open", suppressHydrationWarning: true, dangerouslySetInnerHTML: { __html: \`<style sty-id="sc-my-component">
       :host{display:block;color:green}
     </style>
@@ -17,17 +22,17 @@ const MyComponent$0 = ({ children, ...props }) => {
       <!--t.9.1.1.0-->
       Hello, World! I'm John undefined Doe
     </div>\` } }, void 0, false, {
-      lineNumber: 3,
+      lineNumber: 10,
       columnNumber: 9
     }),
     children
   ] }, void 0, true, {
-    lineNumber: 2,
+    lineNumber: 9,
     columnNumber: 14
   });
 };
 const MyComponent$1 = ({ children, ...props }) => {
-  return /* @__PURE__ */ jsxDEV("my-component", { class: "hydrated sc-my-component-h", "s-id": "10", suppressHydrationWarning: true, ...props, children: [
+  return /* @__PURE__ */ jsxDEV("my-component", { class: "hydrated sc-my-component-h", "s-id": "10", suppressHydrationWarning: true, ...stencilSafeProps$(props), children: [
     /* @__PURE__ */ jsxDEV("template", { shadowrootmode: "open", suppressHydrationWarning: true, dangerouslySetInnerHTML: { __html: \`<style sty-id="sc-my-component">
       :host{display:block;color:green}
     </style>
@@ -35,17 +40,17 @@ const MyComponent$1 = ({ children, ...props }) => {
       <!--t.10.1.1.0-->
       Hello, World! I'm undefined undefined undefined
     </div>\` } }, void 0, false, {
-      lineNumber: 16,
+      lineNumber: 23,
       columnNumber: 9
     }),
     children
   ] }, void 0, true, {
-    lineNumber: 15,
+    lineNumber: 22,
     columnNumber: 14
   });
 };
 const MyComponentDelegatesFocus$2 = ({ children, ...props }) => {
-  return /* @__PURE__ */ jsxDEV("my-component-delegates-focus", { class: "hydrated sc-my-component-delegates-focus-h", "s-id": "11", suppressHydrationWarning: true, ...props, children: [
+  return /* @__PURE__ */ jsxDEV("my-component-delegates-focus", { class: "hydrated sc-my-component-delegates-focus-h", "s-id": "11", suppressHydrationWarning: true, ...stencilSafeProps$(props), children: [
     /* @__PURE__ */ jsxDEV("template", { shadowrootmode: "open", suppressHydrationWarning: true, dangerouslySetInnerHTML: { __html: \`<style sty-id="sc-my-component-delegates-focus">
       :host{display:block;color:green}
     </style>
@@ -57,73 +62,73 @@ const MyComponentDelegatesFocus$2 = ({ children, ...props }) => {
         Button
       </button>
     </div>\` }, shadowrootdelegatesfocus: "true" }, void 0, false, {
-      lineNumber: 29,
+      lineNumber: 36,
       columnNumber: 9
     }),
     children
   ] }, void 0, true, {
-    lineNumber: 28,
+    lineNumber: 35,
     columnNumber: 14
   });
 };
 const MyList$3 = ({ children, ...props }) => {
-  return /* @__PURE__ */ jsxDEV("my-list", { class: "hydrated sc-my-list-h", "s-id": "12", suppressHydrationWarning: true, ...props, children: [
+  return /* @__PURE__ */ jsxDEV("my-list", { class: "hydrated sc-my-list-h", "s-id": "12", suppressHydrationWarning: true, ...stencilSafeProps$(props), children: [
     /* @__PURE__ */ jsxDEV("template", { shadowrootmode: "open", suppressHydrationWarning: true, dangerouslySetInnerHTML: { __html: \`<ul c-id="12.0.0.0" class="sc-my-list">
       <slot c-id="12.1.1.0" class="sc-my-list"></slot>
     </ul>\` } }, void 0, false, {
-      lineNumber: 46,
+      lineNumber: 53,
       columnNumber: 9
     }),
     children
   ] }, void 0, true, {
-    lineNumber: 45,
+    lineNumber: 52,
     columnNumber: 14
   });
 };
 const MyListItem$4 = ({ children, ...props }) => {
-  return /* @__PURE__ */ jsxDEV("my-list-item", { class: "hydrated sc-my-list-item-h", "s-id": "13", suppressHydrationWarning: true, ...props, children: [
+  return /* @__PURE__ */ jsxDEV("my-list-item", { class: "hydrated sc-my-list-item-h", "s-id": "13", suppressHydrationWarning: true, ...stencilSafeProps$(props), children: [
     /* @__PURE__ */ jsxDEV("template", { shadowrootmode: "open", suppressHydrationWarning: true, dangerouslySetInnerHTML: { __html: \`<li c-id="13.0.0.0" class="sc-my-list-item">
       <slot c-id="13.1.1.0" class="sc-my-list-item"></slot>
     </li>\` } }, void 0, false, {
-      lineNumber: 55,
+      lineNumber: 62,
       columnNumber: 9
     }),
     children
   ] }, void 0, true, {
-    lineNumber: 54,
+    lineNumber: 61,
     columnNumber: 14
   });
 };
 const MyListItem$5 = ({ children, ...props }) => {
-  return /* @__PURE__ */ jsxDEV("my-list-item", { class: "hydrated sc-my-list-item-h", "s-id": "14", suppressHydrationWarning: true, ...props, children: [
+  return /* @__PURE__ */ jsxDEV("my-list-item", { class: "hydrated sc-my-list-item-h", "s-id": "14", suppressHydrationWarning: true, ...stencilSafeProps$(props), children: [
     /* @__PURE__ */ jsxDEV("template", { shadowrootmode: "open", suppressHydrationWarning: true, dangerouslySetInnerHTML: { __html: \`<li c-id="14.0.0.0" class="sc-my-list-item">
       <slot c-id="14.1.1.0" class="sc-my-list-item"></slot>
     </li>\` } }, void 0, false, {
-      lineNumber: 64,
+      lineNumber: 71,
       columnNumber: 9
     }),
     children
   ] }, void 0, true, {
-    lineNumber: 63,
+    lineNumber: 70,
     columnNumber: 14
   });
 };
 const MyListItem$6 = ({ children, ...props }) => {
-  return /* @__PURE__ */ jsxDEV("my-list-item", { class: "hydrated sc-my-list-item-h", "s-id": "15", suppressHydrationWarning: true, ...props, children: [
+  return /* @__PURE__ */ jsxDEV("my-list-item", { class: "hydrated sc-my-list-item-h", "s-id": "15", suppressHydrationWarning: true, ...stencilSafeProps$(props), children: [
     /* @__PURE__ */ jsxDEV("template", { shadowrootmode: "open", suppressHydrationWarning: true, dangerouslySetInnerHTML: { __html: \`<li c-id="15.0.0.0" class="sc-my-list-item">
       <slot c-id="15.1.1.0" class="sc-my-list-item"></slot>
     </li>\` } }, void 0, false, {
-      lineNumber: 73,
+      lineNumber: 80,
       columnNumber: 9
     }),
     children
   ] }, void 0, true, {
-    lineNumber: 72,
+    lineNumber: 79,
     columnNumber: 14
   });
 };
 const MyCounter$7 = ({ children, ...props }) => {
-  return /* @__PURE__ */ jsxDEV("my-counter", { class: "hydrated sc-my-counter-h", "s-id": "16", suppressHydrationWarning: true, ...props, children: [
+  return /* @__PURE__ */ jsxDEV("my-counter", { class: "hydrated sc-my-counter-h", "s-id": "16", suppressHydrationWarning: true, ...stencilSafeProps$(props), children: [
     /* @__PURE__ */ jsxDEV("template", { shadowrootmode: "open", suppressHydrationWarning: true, dangerouslySetInnerHTML: { __html: \`<style sty-id="sc-my-counter">
       :host button{padding:5px 10px;font-size:20px;margin:0 10px}:host span{font-size:20px;margin:0 10px}
     </style>
@@ -141,12 +146,12 @@ const MyCounter$7 = ({ children, ...props }) => {
         +
       </button>
     </div>\` } }, void 0, false, {
-      lineNumber: 82,
+      lineNumber: 89,
       columnNumber: 9
     }),
     children
   ] }, void 0, true, {
-    lineNumber: 81,
+    lineNumber: 88,
     columnNumber: 14
   });
 };
@@ -479,51 +484,56 @@ import { MyComponent, MyComponentDelegatesFocus, MyCounter, MyList, MyListItem }
 import { jsxDEV } from "react/jsx-dev-runtime";
 
 
+const stencilSafeProps$ = (props) => Object.fromEntries(
+  Object.entries(props).filter(
+    ([name, value]) => name !== "innerHTML" && name !== "outerHTML" && !(/^on/i.test(name) && typeof value !== "function")
+  )
+);
 const MyComponent$0 = ({ children, ...props }) => {
   return /* @__PURE__ */ jsxDEV("div", { style: { display: "contents" }, suppressHydrationWarning: true, children: [
     /* @__PURE__ */ jsxDEV("style", { href: "stencil-my-component", precedence: "stencil", id: "my-component", dangerouslySetInnerHTML: { __html: "/*!@:host*/.sc-my-component-h{display:block;color:green}" } }, void 0, false, {
-      lineNumber: 4,
+      lineNumber: 11,
       columnNumber: 8
     }),
-    /* @__PURE__ */ jsxDEV("my-component", { class: "hydrated sc-my-component-h", first: "John", last: "Doe", middle: "William", "s-id": "1", ...props, suppressHydrationWarning: true, dangerouslySetInnerHTML: { __html: \`<!--r.1-->
+    /* @__PURE__ */ jsxDEV("my-component", { class: "hydrated sc-my-component-h", first: "John", last: "Doe", middle: "William", "s-id": "1", ...stencilSafeProps$(props), suppressHydrationWarning: true, dangerouslySetInnerHTML: { __html: \`<!--r.1-->
   <div c-id="1.0.0.0" class="sc-my-component">
     <!--t.1.1.1.0-->
     Hello, World! I'm John undefined Doe
   </div>\` } }, void 0, false, {
-      lineNumber: 6,
+      lineNumber: 13,
       columnNumber: 8
     })
   ] }, void 0, true, {
-    lineNumber: 3,
+    lineNumber: 10,
     columnNumber: 14
   });
 };
 const MyComponent$1 = ({ children, ...props }) => {
   return /* @__PURE__ */ jsxDEV("div", { style: { display: "contents" }, suppressHydrationWarning: true, children: [
     /* @__PURE__ */ jsxDEV("style", { href: "stencil-my-component", precedence: "stencil", id: "my-component", dangerouslySetInnerHTML: { __html: "/*!@:host*/.sc-my-component-h{display:block;color:green}" } }, void 0, false, {
-      lineNumber: 17,
+      lineNumber: 24,
       columnNumber: 8
     }),
-    /* @__PURE__ */ jsxDEV("my-component", { class: "hydrated sc-my-component-h", "s-id": "2", ...props, suppressHydrationWarning: true, dangerouslySetInnerHTML: { __html: \`<!--r.2-->
+    /* @__PURE__ */ jsxDEV("my-component", { class: "hydrated sc-my-component-h", "s-id": "2", ...stencilSafeProps$(props), suppressHydrationWarning: true, dangerouslySetInnerHTML: { __html: \`<!--r.2-->
   <div c-id="2.0.0.0" class="sc-my-component">
     <!--t.2.1.1.0-->
     Hello, World! I'm undefined undefined undefined
   </div>\` } }, void 0, false, {
-      lineNumber: 19,
+      lineNumber: 26,
       columnNumber: 8
     })
   ] }, void 0, true, {
-    lineNumber: 16,
+    lineNumber: 23,
     columnNumber: 14
   });
 };
 const MyComponentDelegatesFocus$2 = ({ children, ...props }) => {
   return /* @__PURE__ */ jsxDEV("div", { style: { display: "contents" }, suppressHydrationWarning: true, children: [
     /* @__PURE__ */ jsxDEV("style", { href: "stencil-my-component-delegates-focus", precedence: "stencil", id: "my-component-delegates-focus", dangerouslySetInnerHTML: { __html: "/*!@:host*/.sc-my-component-delegates-focus-h{display:block;color:green}" } }, void 0, false, {
-      lineNumber: 30,
+      lineNumber: 37,
       columnNumber: 8
     }),
-    /* @__PURE__ */ jsxDEV("my-component-delegates-focus", { class: "hydrated sc-my-component-delegates-focus-h", "s-id": "3", ...props, suppressHydrationWarning: true, dangerouslySetInnerHTML: { __html: \`<!--r.3-->
+    /* @__PURE__ */ jsxDEV("my-component-delegates-focus", { class: "hydrated sc-my-component-delegates-focus-h", "s-id": "3", ...stencilSafeProps$(props), suppressHydrationWarning: true, dangerouslySetInnerHTML: { __html: \`<!--r.3-->
   <div c-id="3.0.0.0" class="sc-my-component-delegates-focus">
     <!--t.3.1.1.0-->
     Focusing the host should focus this button
@@ -532,102 +542,102 @@ const MyComponentDelegatesFocus$2 = ({ children, ...props }) => {
       Button
     </button>
   </div>\` } }, void 0, false, {
-      lineNumber: 32,
+      lineNumber: 39,
       columnNumber: 8
     })
   ] }, void 0, true, {
-    lineNumber: 29,
+    lineNumber: 36,
     columnNumber: 14
   });
 };
 const MyList$3 = ({ children, ...props }) => {
   return /* @__PURE__ */ jsxDEV("div", { style: { display: "contents" }, suppressHydrationWarning: true, children: [
     /* @__PURE__ */ jsxDEV("style", { href: "stencil-my-list", precedence: "stencil", id: "my-list", dangerouslySetInnerHTML: { __html: "" } }, void 0, false, {
-      lineNumber: 47,
+      lineNumber: 54,
       columnNumber: 8
     }),
-    /* @__PURE__ */ jsxDEV("my-list", { class: "hydrated sc-my-list-h", "s-id": "4", ...props, suppressHydrationWarning: true, dangerouslySetInnerHTML: { __html: \`<!--r.4-->
+    /* @__PURE__ */ jsxDEV("my-list", { class: "hydrated sc-my-list-h", "s-id": "4", ...stencilSafeProps$(props), suppressHydrationWarning: true, dangerouslySetInnerHTML: { __html: \`<!--r.4-->
   <ul c-id="4.0.0.0" class="sc-my-list sc-my-list-s">
     <!--s.4.1.1.0.-->
   </ul>\` } }, void 0, false, {
-      lineNumber: 49,
+      lineNumber: 56,
       columnNumber: 8
     })
   ] }, void 0, true, {
-    lineNumber: 46,
+    lineNumber: 53,
     columnNumber: 14
   });
 };
 const MyListItem$4 = ({ children, ...props }) => {
   return /* @__PURE__ */ jsxDEV("div", { style: { display: "contents" }, suppressHydrationWarning: true, children: [
     /* @__PURE__ */ jsxDEV("style", { href: "stencil-my-list-item", precedence: "stencil", id: "my-list-item", dangerouslySetInnerHTML: { __html: "" } }, void 0, false, {
-      lineNumber: 59,
+      lineNumber: 66,
       columnNumber: 8
     }),
-    /* @__PURE__ */ jsxDEV("my-list-item", { class: "hydrated sc-my-list-item-h", "s-id": "5", ...props, suppressHydrationWarning: true, dangerouslySetInnerHTML: { __html: \`<!--r.5-->
+    /* @__PURE__ */ jsxDEV("my-list-item", { class: "hydrated sc-my-list-item-h", "s-id": "5", ...stencilSafeProps$(props), suppressHydrationWarning: true, dangerouslySetInnerHTML: { __html: \`<!--r.5-->
   <!--o.0.1.-->
   <li c-id="5.0.0.0" class="sc-my-list-item sc-my-list-item-s">
     <!--s.5.1.1.0.-->
     <!--t.0.1-->
     Item 1
   </li>\` } }, void 0, false, {
-      lineNumber: 61,
+      lineNumber: 68,
       columnNumber: 8
     })
   ] }, void 0, true, {
-    lineNumber: 58,
+    lineNumber: 65,
     columnNumber: 14
   });
 };
 const MyListItem$5 = ({ children, ...props }) => {
   return /* @__PURE__ */ jsxDEV("div", { style: { display: "contents" }, suppressHydrationWarning: true, children: [
     /* @__PURE__ */ jsxDEV("style", { href: "stencil-my-list-item", precedence: "stencil", id: "my-list-item", dangerouslySetInnerHTML: { __html: "" } }, void 0, false, {
-      lineNumber: 74,
+      lineNumber: 81,
       columnNumber: 8
     }),
-    /* @__PURE__ */ jsxDEV("my-list-item", { class: "hydrated sc-my-list-item-h", "s-id": "6", ...props, suppressHydrationWarning: true, dangerouslySetInnerHTML: { __html: \`<!--r.6-->
+    /* @__PURE__ */ jsxDEV("my-list-item", { class: "hydrated sc-my-list-item-h", "s-id": "6", ...stencilSafeProps$(props), suppressHydrationWarning: true, dangerouslySetInnerHTML: { __html: \`<!--r.6-->
   <!--o.0.2.-->
   <li c-id="6.0.0.0" class="sc-my-list-item sc-my-list-item-s">
     <!--s.6.1.1.0.-->
     <!--t.0.2-->
     Item 2
   </li>\` } }, void 0, false, {
-      lineNumber: 76,
+      lineNumber: 83,
       columnNumber: 8
     })
   ] }, void 0, true, {
-    lineNumber: 73,
+    lineNumber: 80,
     columnNumber: 14
   });
 };
 const MyListItem$6 = ({ children, ...props }) => {
   return /* @__PURE__ */ jsxDEV("div", { style: { display: "contents" }, suppressHydrationWarning: true, children: [
     /* @__PURE__ */ jsxDEV("style", { href: "stencil-my-list-item", precedence: "stencil", id: "my-list-item", dangerouslySetInnerHTML: { __html: "" } }, void 0, false, {
-      lineNumber: 89,
+      lineNumber: 96,
       columnNumber: 8
     }),
-    /* @__PURE__ */ jsxDEV("my-list-item", { class: "hydrated sc-my-list-item-h", "s-id": "7", ...props, suppressHydrationWarning: true, dangerouslySetInnerHTML: { __html: \`<!--r.7-->
+    /* @__PURE__ */ jsxDEV("my-list-item", { class: "hydrated sc-my-list-item-h", "s-id": "7", ...stencilSafeProps$(props), suppressHydrationWarning: true, dangerouslySetInnerHTML: { __html: \`<!--r.7-->
   <!--o.0.3.-->
   <li c-id="7.0.0.0" class="sc-my-list-item sc-my-list-item-s">
     <!--s.7.1.1.0.-->
     <!--t.0.3-->
     Item 3
   </li>\` } }, void 0, false, {
-      lineNumber: 91,
+      lineNumber: 98,
       columnNumber: 8
     })
   ] }, void 0, true, {
-    lineNumber: 88,
+    lineNumber: 95,
     columnNumber: 14
   });
 };
 const MyCounter$7 = ({ children, ...props }) => {
   return /* @__PURE__ */ jsxDEV("div", { style: { display: "contents" }, suppressHydrationWarning: true, children: [
     /* @__PURE__ */ jsxDEV("style", { href: "stencil-my-counter", precedence: "stencil", id: "my-counter", dangerouslySetInnerHTML: { __html: "/*!@:host button*/.sc-my-counter-h button.sc-my-counter{padding:5px 10px;font-size:20px;margin:0 10px}/*!@:host span*/.sc-my-counter-h span.sc-my-counter{font-size:20px;margin:0 10px}" } }, void 0, false, {
-      lineNumber: 104,
+      lineNumber: 111,
       columnNumber: 8
     }),
-    /* @__PURE__ */ jsxDEV("my-counter", { class: "hydrated sc-my-counter-h", "s-id": "8", ...props, suppressHydrationWarning: true, dangerouslySetInnerHTML: { __html: \`<!--r.8-->
+    /* @__PURE__ */ jsxDEV("my-counter", { class: "hydrated sc-my-counter-h", "s-id": "8", ...stencilSafeProps$(props), suppressHydrationWarning: true, dangerouslySetInnerHTML: { __html: \`<!--r.8-->
   <div c-id="8.0.0.0" class="sc-my-counter">
     <button c-id="8.1.1.0" class="sc-my-counter">
       <!--t.8.2.2.0-->
@@ -642,11 +652,11 @@ const MyCounter$7 = ({ children, ...props }) => {
       +
     </button>
   </div>\` } }, void 0, false, {
-      lineNumber: 106,
+      lineNumber: 113,
       columnNumber: 8
     })
   ] }, void 0, true, {
-    lineNumber: 103,
+    lineNumber: 110,
     columnNumber: 14
   });
 };

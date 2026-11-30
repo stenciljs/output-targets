@@ -47,4 +47,37 @@ describe('transform', () => {
     }
     expect(removeFileNameLines(transformedCode)).toMatchSnapshot()
   })
+
+  it('should declare the props helper once when two plugin instances transform the same module', async () => {
+    const source = (await esbuild.transform(
+      `import { MyComponent } from 'component-library-react'
+      import { MyCounter } from 'lib-b'
+      export const App = () => <><MyComponent first="John" /><MyCounter /></>`,
+      { loader: 'jsx', jsx: 'automatic', format: 'esm' }
+    )).code
+    const { MyCounter, ...libraryA } = await import('component-library-react')
+    const hydrateModule = import('component-library/hydrate')
+
+    const once = await transform(source, templatePath, { from: 'component-library-react', module: Promise.resolve(libraryA), hydrateModule })
+    const twice = await transform(once!, templatePath, { from: 'lib-b', module: Promise.resolve({ MyCounter }), hydrateModule })
+
+    expect(twice!.match(/^const stencilSafeProps\$ =/gm)).toHaveLength(1)
+    await expect(esbuild.transform(twice!, { loader: 'jsx', format: 'esm' })).resolves.toBeDefined()
+  })
+
+  it('should not declare the props helper when no component is rendered', async () => {
+    const source = (await esbuild.transform(
+      `import { MyComponent } from 'component-library-react'
+      export const App = () => <div>{String(MyComponent)}</div>`,
+      { loader: 'jsx', jsx: 'automatic', format: 'esm' }
+    )).code
+
+    const transformed = await transform(source, templatePath, {
+      from: 'component-library-react',
+      module: import('component-library-react'),
+      hydrateModule: import('component-library/hydrate'),
+    })
+
+    expect(transformed).not.toContain('stencilSafeProps$')
+  })
 })
