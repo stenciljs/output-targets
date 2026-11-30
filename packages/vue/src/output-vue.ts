@@ -42,13 +42,19 @@ export async function vueProxyOutput(
  * blocked for consumers then, so the proxies import through the map's entries instead
  * (`<pkg>/<tag>`, `<pkg>/components`, `<pkg>/loader`, `<pkg>/standalone`).
  */
+/**
+ * Whether the project is built with Stencil v5 (detected by its renamed output targets).
+ */
+export function isStencilV5(config: Config): boolean {
+  return (config.outputTargets || []).some((o: any) =>
+    ['loader-bundle', 'standalone', 'ssr', 'types'].includes(o.type)
+  );
+}
+
 export function usesExportMaps(config: Config): boolean {
   // Stencil v5 only: v4's map has no `./standalone` entry, and its root types aren't
   // guaranteed to export the component types.
-  const isV5 = (config.outputTargets || []).some((o: any) =>
-    ['loader-bundle', 'standalone', 'ssr', 'types'].includes(o.type)
-  );
-  return isV5 && (config as { generateExportMaps?: boolean }).generateExportMaps === true;
+  return isStencilV5(config) && (config as { generateExportMaps?: boolean }).generateExportMaps === true;
 }
 
 /**
@@ -137,7 +143,10 @@ import { ${importKeys.join(', ')} } from '@stencil/vue-output-target/runtime';\n
   let transformTagImport = '';
   if (outputTarget.transformTag && outputTarget.componentCorePackage) {
     // Always import from tag-transformer.ts (both client and SSR use it)
-    transformTagImport = `import { transformTag, getTagTransformer } from './tag-transformer.js';\n`;
+    // `getTagTransformer` is only used by the SSR wrappers
+    const tagTransformerImports =
+      typeof outputTarget.hydrateModule === 'string' ? 'transformTag, getTagTransformer' : 'transformTag';
+    transformTagImport = `import { ${tagTransformerImports} } from './tag-transformer.js';\n`;
   }
 
   // Don't re-export transformTag utilities from main index
@@ -192,7 +201,10 @@ import { ${importKeys.join(', ')} } from '@stencil/vue-output-target/runtime';\n
   // Add transformTag import if enabled
   let transformTagImport = '';
   if (outputTarget.transformTag && outputTarget.componentCorePackage) {
-    transformTagImport = `import { transformTag, getTagTransformer } from './tag-transformer.js';\n`;
+    // `getTagTransformer` is only used by the SSR wrappers
+    const tagTransformerImports =
+      typeof outputTarget.hydrateModule === 'string' ? 'transformTag, getTagTransformer' : 'transformTag';
+    transformTagImport = `import { ${tagTransformerImports} } from './tag-transformer.js';\n`;
   }
 
   const componentDefinition = createComponentDefinition(IMPORT_TYPES, outputTarget)(component);
@@ -262,8 +274,7 @@ export function getPathToCorePackageLoader(config: Config, outputTarget: OutputT
     }
   }
 
-  const isV5 = config.outputTargets?.some((o: any) => ['loader-bundle', 'standalone', 'ssr', 'types'].includes(o.type));
-  const defaultLoaderDir = isV5 ? DEFAULT_LOADER_DIR_V5 : DEFAULT_LOADER_DIR_V4;
+  const defaultLoaderDir = isStencilV5(config) ? DEFAULT_LOADER_DIR_V5 : DEFAULT_LOADER_DIR_V4;
   return normalizePath(path.join(basePkg, defaultLoaderDir));
 }
 

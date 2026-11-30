@@ -148,6 +148,35 @@ import type { JSX } from 'component-library/custom-dir/hello';
   });
 });
 
+describe('generateProxies with transformTag', () => {
+  const components: ComponentCompilerMeta[] = [];
+  const pkgData: PackageJSON = { types: 'dist/types/index.d.ts' };
+  const config: Config = { outputTargets: [] };
+  const base: OutputTargetVue = {
+    componentCorePackage: 'component-library',
+    proxiesFile: '../component-library-vue/src/proxies.ts',
+    includeDefineCustomElements: false,
+    transformTag: true,
+  };
+
+  it('only imports transformTag without SSR, so getTagTransformer is not an unused import', () => {
+    const finalText = generateProxies(config, components, pkgData, base, '');
+    expect(finalText).toContain(`import { transformTag } from './tag-transformer.js';`);
+    expect(finalText).not.toContain('getTagTransformer');
+  });
+
+  it('also imports getTagTransformer for the SSR wrappers', () => {
+    const finalText = generateProxies(
+      config,
+      components,
+      pkgData,
+      { ...base, hydrateModule: 'component-library/hydrate' },
+      ''
+    );
+    expect(finalText).toContain(`import { transformTag, getTagTransformer } from './tag-transformer.js';`);
+  });
+});
+
 describe('generateComponentProxy', () => {
   const pkgData: PackageJSON = {
     types: 'dist/types/index.d.ts',
