@@ -9,7 +9,9 @@ const header = `/* eslint-disable */
  * `transformTag` from `getTagTransformer` would hand the hydrate module a transformer even when the
  * app never set one (and one that calls itself when both share a runtime).
  */
-const delegateTo = (module: string) => `${header}import { setTagTransformer as runtimeSetTagTransformer } from '${module}';
+const delegateTo = (
+  module: string
+) => `${header}import { setTagTransformer as runtimeSetTagTransformer } from '${module}';
 
 export { transformTag } from '${module}';
 
