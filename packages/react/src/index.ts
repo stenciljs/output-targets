@@ -131,6 +131,7 @@ export const reactOutputTarget = ({
   let componentsTypesDir = DIST_CUSTOM_ELEMENTS_DEFAULT_DIR;
   let exportMaps = false;
   let typesFromComponentsFile = false;
+  let ssrEndMarker = false;
   return {
     type: 'custom',
     name: PLUGIN_NAME,
@@ -151,6 +152,12 @@ export const reactOutputTarget = ({
        * event types are imported from there too. v4 keeps importing them from the package root.
        */
       typesFromComponentsFile = isV5;
+
+      /**
+       * Stencil v5 holds a streamed SSR host until an end marker arrives, which the SSR wrappers
+       * lose; the client components add it back once React has hydrated the host.
+       */
+      ssrEndMarker = isV5;
 
       /**
        * Validate the configuration to ensure that the dist-custom-elements
@@ -275,6 +282,7 @@ export const reactOutputTarget = ({
         transformTag,
         exportMaps,
         typesFromComponentsFile,
+        ssrEndMarker,
       });
 
       await Promise.all(
