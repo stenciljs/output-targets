@@ -77,14 +77,13 @@ export interface OutputTargetVue {
   ssrPropModule?: string;
   /**
    * Use `transformTag` to enable runtime tag name transformation for your components.
-   * When enabled, the output target will import `transformTag` from your component library
-   * and apply it when rendering components.
+   * When enabled, a `tag-transformer.ts` is generated next to the proxies and its `transformTag`
+   * is applied when rendering components. Call its `setTagTransformer` before components render.
    *
-   * You must export `transformTag` from the root entry of your component library:
-   * ```ts
-   * // src/index.ts
-   * export { transformTag } from '@stencil/core';
-   * ```
+   * - Stencil v5: uses `transformTag` from the library's loader (lazy) or standalone entry and
+   *   wraps its `setTagTransformer` - nothing else to do.
+   * - Stencil v4: wraps the standalone build's `setTagTransformer`. With the lazy loader, also
+   *   set the transformer on the lazy runtime (v4's loader doesn't export it).
    *
    * @default false
    */
