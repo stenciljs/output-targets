@@ -1,11 +1,3 @@
-## [1.8.2](https://github.com/stenciljs/output-targets/compare/@stencil/react-output-target@1.8.1...@stencil/react-output-target@1.8.2) (2026-12-01)
-
-
-### :bug: Bug Fix
-
-* **react:** make `@stencil/core` an optional `peerDependencies` (closes [#889](https://github.com/stenciljs/output-targets/issues/889)) ([#891](https://github.com/stenciljs/output-targets/issues/891)) ([d4ecd90](https://github.com/stenciljs/output-targets/commit/d4ecd90d55bf89f2407d36d8e48bbd640ab93041))
-
-
 ## [1.8.1](https://github.com/stenciljs/output-targets/compare/@stencil/react-output-target@1.8.0...@stencil/react-output-target@1.8.1) (2026-11-09)
 
 
