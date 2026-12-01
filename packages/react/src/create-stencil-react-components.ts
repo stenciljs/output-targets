@@ -24,6 +24,7 @@ export const createStencilReactComponents = ({
   transformTag,
   exportMaps,
   typesFromComponentsFile,
+  ssrEndMarker,
 }: {
   components: ComponentCompilerMeta[];
   stencilPackageName: string;
@@ -43,6 +44,11 @@ export const createStencilReactComponents = ({
    * event types can come from there too instead of relying on the package root exporting them.
    */
   typesFromComponentsFile?: boolean;
+  /**
+   * Have the client components add the end marker Stencil v5's streaming parse gate waits for to
+   * server-rendered hosts (see `releaseSsrHost`). v4 has no parse gate.
+   */
+  ssrEndMarker?: boolean;
 }) => {
   const isSSRModule = hydrateModule && clientModule;
   const componentsTypesModule = exportMaps
@@ -173,6 +179,7 @@ export const createStencilReactComponents = ({
       `    events: ${events.length ? `{\n      ${events.map((e) => `${e.name}: '${e.originalName}'`).join(',\n      ')}\n    }` : '{}'} as ${componentEventNamesType},`,
       `    defineCustomElement: define${reactTagName},`,
       transformTag && `    transformTag,`,
+      ssrEndMarker && `    ssrEndMarker: true,`,
       `})`,
     ]
       .filter(Boolean)

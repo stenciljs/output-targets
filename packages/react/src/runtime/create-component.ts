@@ -59,6 +59,37 @@ export const mergeClassNames = (
   return finalClassNames.join(' ');
 };
 
+/**
+ * Release a server-rendered host from Stencil v5's streaming parse gate.
+ *
+ * The gate holds an SSR host (one with an `s-id`) until its last child is the end marker
+ * `<!--e.{s-id}-->`, which `renderToString()` writes. The React SSR wrapper rebuilds the host from
+ * React's own children, so the marker is lost and the host is held until `DOMContentLoaded`;
+ * React can't render a comment to put it back. React only hydrates a host once its markup has
+ * fully arrived, so once it hands us the host the marker can be added here. Stencil's hydration
+ * removes it again.
+ *
+ * The marker format and the check for it mirror `isParsed` in Stencil's
+ * `src/runtime/parse-gate.ts`. If they drift apart, hosts just fall back to waiting for
+ * `DOMContentLoaded`.
+ * @param host the host element React hydrated
+ */
+export const releaseSsrHost = (host: Element) => {
+  const hostId = host.getAttribute('s-id');
+  if (!hostId || host.ownerDocument.readyState !== 'loading') {
+    return;
+  }
+  const marker = `e.${hostId}`;
+  let last = host.lastChild;
+  if (last?.nodeType === Node.TEXT_NODE) {
+    last = last.previousSibling;
+  }
+  if (last?.nodeType === Node.COMMENT_NODE && last.nodeValue === marker) {
+    return;
+  }
+  host.appendChild(host.ownerDocument.createComment(marker));
+};
+
 // `useLayoutEffect` warns during server rendering and the reconciliation is
 // client-only anyway, so fall back to `useEffect` on the server.
 const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? React.useLayoutEffect : React.useEffect;
@@ -76,10 +107,17 @@ export const createComponent = <
   defineCustomElement,
   tagName,
   transformTag,
+  ssrEndMarker,
   ...options
 }: Options<I, E> & {
   defineCustomElement: () => void;
   transformTag?: (tagName: string) => string;
+  /**
+   * Add the end marker Stencil v5's streaming parse gate waits for to server-rendered hosts
+   * (see `releaseSsrHost`). Set by the generator for Stencil v5 projects only: v4 has no
+   * parse gate and would take the comment for slotted content.
+   */
+  ssrEndMarker?: boolean;
 }): StencilReactComponent<I, E, C, R> => {
   if (typeof defineCustomElement !== 'undefined') {
     defineCustomElement();
@@ -118,6 +156,9 @@ export const createComponent = <
     const setRef = React.useCallback(
       (node: I | null) => {
         elementRef.current = node;
+        if (ssrEndMarker && node) {
+          releaseSsrHost(node);
+        }
         if (typeof ref === 'function') {
           ref(node);
         } else if (ref !== null && ref !== undefined) {
