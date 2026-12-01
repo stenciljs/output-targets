@@ -1,7 +1,7 @@
 import type { Config } from '@stencil/core';
 import { normalizePath } from './utils';
 import type { OutputTargetVue } from './types';
-import { usesExportMaps, vueProxyOutput } from './output-vue';
+import { getPathToCorePackageLoader, isStencilV5, usesExportMaps, vueProxyOutput } from './output-vue';
 import { createTagTransformer } from './create-tag-transformer';
 import path from 'path';
 
@@ -29,6 +29,10 @@ export const vueOutputTarget = (outputTarget: OutputTargetVue): OutputTargetCust
         stencilPackageName: outputTarget.componentCorePackage,
         customElementsDir,
         exportMaps: usesExportMaps(config),
+        // mirrors how the proxies pick between the loader and standalone imports
+        lazy: outputTarget.includeDefineCustomElements !== false && !outputTarget.includeImportCustomElements,
+        loaderModule: getPathToCorePackageLoader(config, outputTarget),
+        isV5: isStencilV5(config),
       });
 
       const proxiesDir = path.dirname(outputTarget.proxiesFile);
