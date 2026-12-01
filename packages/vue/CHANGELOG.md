@@ -1,3 +1,10 @@
+## [0.15.1](https://github.com/stenciljs/output-targets/compare/@stencil/vue-output-target@0.15.0...@stencil/vue-output-target@0.15.1) (2026-12-01)
+
+
+### :bug: Bug Fix
+
+* **vue:** resolve `transformTag` from the library's own runtime (lazy loader + v5) ([#890](https://github.com/stenciljs/output-targets/issues/890)) ([2eb50b1](https://github.com/stenciljs/output-targets/commit/2eb50b1ea4b094c28f8c0ee3a6eb446971a8d664))
+
 ## [0.15.0](https://github.com/stenciljs/output-targets/compare/@stencil/vue-output-target@0.14.7...@stencil/vue-output-target@0.15.0) (2026-11-10)
 
 
