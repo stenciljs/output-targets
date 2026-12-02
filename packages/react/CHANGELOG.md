@@ -1,3 +1,12 @@
+## [1.8.2](https://github.com/stenciljs/output-targets/compare/@stencil/react-output-target@1.8.1...@stencil/react-output-target@1.8.2) (2026-12-02)
+
+
+### :bug: Bug Fix
+
+* **react:** drop unsafe spread props on custom elements ([#892](https://github.com/stenciljs/output-targets/issues/892)) ([82b002d](https://github.com/stenciljs/output-targets/commit/82b002dc2b47cd41a1dd8280a3ba0df5713aadb1))
+* **react:** make `@stencil/core` an optional `peerDependencies` (closes [#889](https://github.com/stenciljs/output-targets/issues/889)) ([#891](https://github.com/stenciljs/output-targets/issues/891)) ([d4ecd90](https://github.com/stenciljs/output-targets/commit/d4ecd90d55bf89f2407d36d8e48bbd640ab93041))
+
+
 ## [1.8.1](https://github.com/stenciljs/output-targets/compare/@stencil/react-output-target@1.8.0...@stencil/react-output-target@1.8.1) (2026-11-09)
 
 
