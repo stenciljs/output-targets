@@ -1,7 +1,7 @@
 import type { Config } from '@stencil/core';
 import { normalizePath } from './utils';
 import type { OutputTargetVue } from './types';
-import { usesExportMaps, vueProxyOutput } from './output-vue';
+import { getPathToCorePackageLoader, isStencilV5, usesExportMaps, vueProxyOutput } from './output-vue';
 import { createTagTransformer } from './create-tag-transformer';
 import path from 'path';
 
@@ -29,6 +29,10 @@ export const vueOutputTarget = (outputTarget: OutputTargetVue): OutputTargetCust
         stencilPackageName: outputTarget.componentCorePackage,
         customElementsDir,
         exportMaps: usesExportMaps(config),
+        // mirrors how the proxies pick between the loader and standalone imports
+        lazy: outputTarget.includeDefineCustomElements !== false && !outputTarget.includeImportCustomElements,
+        loaderModule: getPathToCorePackageLoader(config, outputTarget),
+        isV5: isStencilV5(config),
       });
 
       const proxiesDir = path.dirname(outputTarget.proxiesFile);
@@ -70,6 +74,12 @@ export function normalizeOutputTarget(config: PluginConfig, outputTarget: any) {
       '`includeDefineCustomElements` and `includeImportCustomElements` cannot both be set to `false`!\n\n' +
         'Enable one of the options depending whether you would like to lazy load the Stencil components (includeDefineCustomElements: true) or ' +
         'include all component code within your application bundle and have the bundler lazy load the chunks (includeImportCustomElements: true).'
+    );
+  }
+
+  if (outputTarget.hydrateModule !== undefined && outputTarget.ssrPropModule !== undefined) {
+    throw new Error(
+      "`hydrateModule` and `ssrPropModule` cannot be used together: with `hydrateModule`, the wrappers render on the server through the hydrate module and never use `ssrPropModule`. For Stencil's `ssr` output target, remove `hydrateModule`."
     );
   }
 

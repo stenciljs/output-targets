@@ -59,6 +59,27 @@ export const mergeClassNames = (
   return finalClassNames.join(' ');
 };
 
+const HTML_SINK_PROPS = new Set(['innerHTML', 'outerHTML']);
+
+/**
+ * Drops anything a spread object could use to inject markup or script, since
+ * `innerHTML`/`outerHTML` get set as properties and an undeclared `on*` prop
+ * that isn't a function gets written as an inline handler attribute.
+ */
+export const withoutUnsafeProps = (props: Record<string, unknown>, isDeclared: (name: string) => boolean) => {
+  const safeProps: Record<string, unknown> = {};
+  for (const [name, value] of Object.entries(props)) {
+    if (HTML_SINK_PROPS.has(name)) {
+      continue;
+    }
+    if (/^on/i.test(name) && typeof value !== 'function' && !isDeclared(name)) {
+      continue;
+    }
+    safeProps[name] = value;
+  }
+  return safeProps;
+};
+
 // `useLayoutEffect` warns during server rendering and the reconciliation is
 // client-only anyway, so fall back to `useEffect` on the server.
 const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? React.useLayoutEffect : React.useEffect;
@@ -127,7 +148,10 @@ export const createComponent = <
       [ref]
     );
 
-    return React.createElement(ReactComponent, { ...restProps, ref: setRef } as any);
+    return React.createElement(ReactComponent, {
+      ...withoutUnsafeProps(restProps, (name) => name in options.elementClass.prototype),
+      ref: setRef,
+    } as any);
   });
 
   WrappedComponent.displayName = options.displayName ?? finalTagName;

@@ -114,11 +114,15 @@ export const testScenarios: Record<ShadowComponents, () => void> = {
         return this.skip()
       }
       await browser.url('/checkbox-shadow')
-      await browser.execute((el: any) => el.setFocus(), await $('my-checkbox'))
-      const isFocused = await browser.execute(() => {
-        const el = document.querySelector('my-checkbox') as any
-        return el?.shadowRoot?.activeElement?.tagName.toLowerCase() === 'input'
-      })
+      // React can still swap out the server-rendered element after load, so focus and check the same element,
+      // retrying until it sticks.
+      const isFocused = await browser.waitUntil(() =>
+        browser.execute(async () => {
+          const el = document.querySelector('my-checkbox') as any
+          await el?.setFocus()
+          return el?.shadowRoot?.activeElement?.tagName.toLowerCase() === 'input'
+        })
+      )
       expect(isFocused).toBe(true)
     })
   },
