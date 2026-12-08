@@ -125,6 +125,21 @@ describe('createStencilReactComponents', () => {
     expect(result).not.toContain(`from 'my-package';`);
   });
 
+  it('has client components release SSR hosts from the parse gate when ssrEndMarker is set (Stencil v5)', () => {
+    const components = [{ tagName: 'my-button', componentClassName: 'MyButton', properties: [], events: [] } as any];
+    const options = {
+      components,
+      stencilPackageName: 'my-package',
+      customElementsDir: 'dist/components',
+      componentsTypesDir: 'dist/types',
+    };
+
+    expect(createStencilReactComponents({ ...options, ssrEndMarker: true })).toContain(
+      `    defineCustomElement: defineMyButton,\n    ssrEndMarker: true,\n})`
+    );
+    expect(createStencilReactComponents(options)).not.toContain('ssrEndMarker');
+  });
+
   it('should generate a react component with events', () => {
     const components: ComponentCompilerMeta[] = [
       {
