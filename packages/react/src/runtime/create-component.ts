@@ -62,32 +62,19 @@ export const mergeClassNames = (
 /**
  * Release a server-rendered host from Stencil v5's streaming parse gate.
  *
- * The gate holds an SSR host (one with an `s-id`) until its last child is the end marker
- * `<!--e.{s-id}-->`, which `renderToString()` writes. The React SSR wrapper rebuilds the host from
- * React's own children, so the marker is lost and the host is held until `DOMContentLoaded`;
- * React can't render a comment to put it back. React only hydrates a host once its markup has
- * fully arrived, so once it hands us the host the marker can be added here. Stencil's hydration
- * removes it again.
- *
- * The marker format and the check for it mirror `isParsed` in Stencil's
- * `src/runtime/parse-gate.ts`. If they drift apart, hosts just fall back to waiting for
- * `DOMContentLoaded`.
+ * The gate holds an SSR host (one with an `s-id`) until the end marker `<!--e.{s-id}-->` that
+ * `renderToString()` writes as its last child arrives. The React SSR wrapper rebuilds the host from
+ * React's own children, so that marker is lost. React only hydrates a host once its markup has
+ * fully arrived, so once it hands us the host we can tell the gate with the `s-end` attribute.
+ * Stencil's hydration removes it again.
  * @param host the host element React hydrated
  */
 export const releaseSsrHost = (host: Element) => {
-  const hostId = host.getAttribute('s-id');
-  if (!hostId || host.ownerDocument.readyState !== 'loading') {
-    return;
+  if (host.hasAttribute('s-id')) {
+    host.setAttribute('s-end', '');
   }
-  const marker = `e.${hostId}`;
-  let last = host.lastChild;
-  if (last?.nodeType === Node.TEXT_NODE) {
-    last = last.previousSibling;
-  }
-  if (last?.nodeType === Node.COMMENT_NODE && last.nodeValue === marker) {
-    return;
-  }
-  host.appendChild(host.ownerDocument.createComment(marker));
+};
+
 const HTML_SINK_PROPS = new Set(['innerHTML', 'outerHTML']);
 
 /**
@@ -132,9 +119,9 @@ export const createComponent = <
   defineCustomElement: () => void;
   transformTag?: (tagName: string) => string;
   /**
-   * Add the end marker Stencil v5's streaming parse gate waits for to server-rendered hosts
-   * (see `releaseSsrHost`). Set by the generator for Stencil v5 projects only: v4 has no
-   * parse gate and would take the comment for slotted content.
+   * Release server-rendered hosts from Stencil v5's streaming parse gate (see `releaseSsrHost`).
+   * Set by the generator for Stencil v5 projects only: v4 has no parse gate and would never
+   * remove the attribute.
    */
   ssrEndMarker?: boolean;
 }): StencilReactComponent<I, E, C, R> => {

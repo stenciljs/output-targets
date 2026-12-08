@@ -45,8 +45,8 @@ export const createStencilReactComponents = ({
    */
   typesFromComponentsFile?: boolean;
   /**
-   * Have the client components add the end marker Stencil v5's streaming parse gate waits for to
-   * server-rendered hosts (see `releaseSsrHost`). v4 has no parse gate.
+   * Have the client components release server-rendered hosts from Stencil v5's streaming parse
+   * gate (see `releaseSsrHost`). v4 has no parse gate.
    */
   ssrEndMarker?: boolean;
 }) => {

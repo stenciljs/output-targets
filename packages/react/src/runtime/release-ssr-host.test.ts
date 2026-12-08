@@ -16,53 +16,22 @@ const host = (html: string) => {
 };
 
 describe('releaseSsrHost', () => {
-  let readyState: DocumentReadyState;
-  beforeEach(() => {
-    readyState = 'loading';
-    vi.spyOn(document, 'readyState', 'get').mockImplementation(() => readyState);
-  });
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
-
-  it('appends the end marker to a server-rendered host while the document is loading', () => {
+  it('sets `s-end` on a server-rendered host, leaving its children alone', () => {
     const elm = host('<my-cmp s-id="2"><span>Slotted</span></my-cmp>');
     releaseSsrHost(elm);
-    expect(elm.innerHTML).toBe('<span>Slotted</span><!--e.2-->');
+    expect(elm.hasAttribute('s-end')).toBe(true);
+    expect(elm.innerHTML).toBe('<span>Slotted</span>');
   });
 
   it('does nothing for a host that was not server-rendered', () => {
     const elm = host('<my-cmp><span>Slotted</span></my-cmp>');
     releaseSsrHost(elm);
-    expect(elm.innerHTML).toBe('<span>Slotted</span>');
-  });
-
-  it('does nothing once the document has loaded, as the parse gate has released every host', () => {
-    readyState = 'interactive';
-    const elm = host('<my-cmp s-id="2"><span>Slotted</span></my-cmp>');
-    releaseSsrHost(elm);
-    expect(elm.innerHTML).toBe('<span>Slotted</span>');
-  });
-
-  it('does not add a second marker', () => {
-    const elm = host('<my-cmp s-id="2"><span>Slotted</span><!--e.2-->\n  </my-cmp>');
-    releaseSsrHost(elm);
-    releaseSsrHost(elm);
-    expect(elm.innerHTML).toBe('<span>Slotted</span><!--e.2-->\n  ');
-  });
-
-  it('still appends its own marker when the last child is a marker for a different id', () => {
-    const elm = host('<my-cmp s-id="2"><span>Slotted</span><!--e.1--></my-cmp>');
-    releaseSsrHost(elm);
-    expect(elm.innerHTML).toBe('<span>Slotted</span><!--e.1--><!--e.2-->');
+    expect(elm.hasAttribute('s-end')).toBe(false);
   });
 });
 
 describe('createComponent ssrEndMarker', () => {
-  const ssrHtml = '<my-ssr-cmp s-id="2"><span>Slotted</span></my-ssr-cmp>';
-
   beforeEach(() => {
-    vi.spyOn(document, 'readyState', 'get').mockReturnValue('loading');
     // React warns about the server-only `s-id` attribute; not what's under test
     vi.spyOn(console, 'error').mockImplementation(() => {});
   });
@@ -70,8 +39,8 @@ describe('createComponent ssrEndMarker', () => {
     vi.restoreAllMocks();
   });
 
-  const hydrate = async (ssrEndMarker?: boolean) => {
-    const MyCmp = createComponent({
+  const MyCmp = (ssrEndMarker?: boolean) =>
+    createComponent({
       tagName: 'my-ssr-cmp',
       elementClass: HTMLElement as any,
       react: React,
@@ -79,24 +48,49 @@ describe('createComponent ssrEndMarker', () => {
       defineCustomElement: () => {},
       ssrEndMarker,
     });
+
+  const hydrate = async (ssrHtml: string, element: React.ReactElement) => {
     const container = document.createElement('div');
     container.innerHTML = ssrHtml;
     document.body.appendChild(container);
     let root: Root;
     await act(async () => {
-      root = hydrateRoot(container, React.createElement(MyCmp, null, React.createElement('span', null, 'Slotted')));
+      root = hydrateRoot(container, element);
     });
-    const html = container.firstElementChild!.innerHTML;
+    const elm = container.firstElementChild!;
+    const result = { released: elm.hasAttribute('s-end'), html: elm.innerHTML };
     await act(async () => root.unmount());
     container.remove();
-    return html;
+    return result;
   };
 
-  it('adds the end marker to the hydrated host when set', async () => {
-    expect(await hydrate(true)).toBe('<span>Slotted</span><!--e.2-->');
+  const ssrHtml = '<my-ssr-cmp s-id="2"><span>Slotted</span></my-ssr-cmp>';
+  const slotted = React.createElement('span', null, 'Slotted');
+
+  it('releases the hydrated host when set', async () => {
+    expect(await hydrate(ssrHtml, React.createElement(MyCmp(true), null, slotted))).toEqual({
+      released: true,
+      html: '<span>Slotted</span>',
+    });
   });
 
   it('leaves the host alone when not set (Stencil v4)', async () => {
-    expect(await hydrate()).toBe('<span>Slotted</span>');
+    expect(await hydrate(ssrHtml, React.createElement(MyCmp(), null, slotted))).toEqual({
+      released: false,
+      html: '<span>Slotted</span>',
+    });
+  });
+
+  it('stays released when React replaces a text child in the same commit', async () => {
+    const Cmp = MyCmp(true);
+    const App = () => {
+      const [label, setLabel] = React.useState('Label');
+      React.useLayoutEffect(() => setLabel('Changed'), []);
+      return React.createElement(Cmp, null, label);
+    };
+    expect(await hydrate('<my-ssr-cmp s-id="2">Label</my-ssr-cmp>', React.createElement(App))).toEqual({
+      released: true,
+      html: 'Changed',
+    });
   });
 });

@@ -125,7 +125,7 @@ describe('createStencilReactComponents', () => {
     expect(result).not.toContain(`from 'my-package';`);
   });
 
-  it('has client components add the parse gate end marker when ssrEndMarker is set (Stencil v5)', () => {
+  it('has client components release SSR hosts from the parse gate when ssrEndMarker is set (Stencil v5)', () => {
     const components = [{ tagName: 'my-button', componentClassName: 'MyButton', properties: [], events: [] } as any];
     const options = {
       components,

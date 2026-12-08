@@ -155,7 +155,7 @@ export const reactOutputTarget = ({
 
       /**
        * Stencil v5 holds a streamed SSR host until an end marker arrives, which the SSR wrappers
-       * lose; the client components add it back once React has hydrated the host.
+       * lose; the client components release the host once React has hydrated it.
        */
       ssrEndMarker = isV5;
 
