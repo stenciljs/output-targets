@@ -103,3 +103,7 @@ For more information about Server Side Rendering with Stencil, checkout the [doc
 ### `runtime`
 
 The reference to the runtime package.
+
+## Spread props
+
+Props spread onto a pre-rendered component skip anything React would turn into markup or an inline handler. `innerHTML` and `outerHTML` are always dropped, and so is an `on*` prop that isn't a function, unless the component declares it as a `@Prop()`. A declared `on*` prop like `online` keeps its primitive value.
