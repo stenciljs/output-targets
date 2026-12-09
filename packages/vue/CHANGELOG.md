@@ -1,3 +1,11 @@
+## [0.15.2](https://github.com/stenciljs/output-targets/compare/@stencil/vue-output-target@0.15.1...@stencil/vue-output-target@0.15.2) (2026-12-09)
+
+
+### :bug: Bug Fix
+
+* **vue:** escape SSR wrapper output ([8a5585c](https://github.com/stenciljs/output-targets/commit/8a5585c06b3bc1bebcf393008fba28ca09838d88))
+
+
 ## [0.15.1](https://github.com/stenciljs/output-targets/compare/@stencil/vue-output-target@0.15.0...@stencil/vue-output-target@0.15.1) (2026-12-01)
 
 
