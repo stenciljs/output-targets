@@ -1,3 +1,10 @@
+## [1.9.0](https://github.com/stenciljs/output-targets/compare/@stencil/react-output-target@1.8.2...@stencil/react-output-target@1.9.0) (2026-12-09)
+
+
+### :rocket: Enhancement
+
+* **react:** hydrate streamed SSR hosts early with Stencil v5's parse gate ([#894](https://github.com/stenciljs/output-targets/issues/894)) ([ff9e2f0](https://github.com/stenciljs/output-targets/commit/ff9e2f069d0e5c6ed2c84532798090627e21e1b2))
+
 ## [1.8.2](https://github.com/stenciljs/output-targets/compare/@stencil/react-output-target@1.8.1...@stencil/react-output-target@1.8.2) (2026-12-02)
 
 
