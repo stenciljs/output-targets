@@ -49,6 +49,8 @@ export const config: Config = {
 | `hydrateModule`               | **Deprecated, not recommended: it will be removed.** For server rendering, use Stencil's `ssr` output target with `ssrPropModule` instead. To enable server side rendering, provide the path to the hydrate module, e.g. `my-component/hydrate`. By default, this value is undefined and server side rendering is disabled. |
 | `ssrPropModule`               | The component library's `ssr-prop` module (e.g. `'component-library/ssr-prop'`), from Stencil's `ssr` output target. Set it when apps server-render the wrappers (e.g. Nuxt) and pass the page through the library's `renderToString()`. Refer to [Server-side rendering](#server-side-rendering). |
 
+With Stencil v5 the wrappers import the component `JSX` types from wherever they're always complete: `<componentCorePackage>/components` with `generateExportMaps`, otherwise the types dir's `components.d.ts`, as long as your `exports` map allows it. If neither is available, they use the package root, as with Stencil v4. If you have a `src/index.ts`, it then needs to re-export the types (`export * from './components';`); without one, Stencil adds that line itself.
+
 ## Server-side rendering
 
 If apps server-render your wrappers (with Nuxt, for example) and pass the page through the

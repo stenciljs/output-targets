@@ -104,7 +104,9 @@ export interface ComponentModelConfig {
 }
 
 export interface PackageJSON {
+  name?: string;
   types: string;
+  exports?: unknown;
 }
 
 /**
