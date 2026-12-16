@@ -10,6 +10,8 @@ import {
   styleObjectToPlain,
   serializeScopedComponent,
   serializeShadowComponent,
+  SAFE_PROPS_HELPER,
+  getDeclaredOnPropAttributes,
   parseSimpleObjectExpression,
   removeComments,
   resolveVariable,
@@ -43,6 +45,8 @@ interface HydrateModule {
       serializeShadowRoot?: SerializeShadowRootOptions;
       /** @deprecated use `beforeSsr` — kept for v4/v5 compatibility */
       beforeHydrate?: (document: Document) => void | Promise<void>;
+      /** @deprecated use `afterSsr`, kept for v4/v5 compatibility */
+      afterHydrate?: (document: Document) => void | Promise<void>;
     }
   ) => Promise<{ html: string; styles: { id?: string; content?: string; href?: string }[] }>;
   setTagTransformer?: (transformer: (tagName: string) => string) => void;
@@ -293,7 +297,7 @@ export async function transform(
          *
          * ```ts
          * const MyComponent$0 = ({ children, ...props }) => {
-         *   return (<my-component class="hydrated my-8 sc-my-component-h" ... {...props}>
+         *   return (<my-component class="hydrated my-8 sc-my-component-h" ... {...stencilSafeProps$(props)}>
          *     <template shadowrootmode="open" dangerouslySetInnerHTML={{ __html: `...` }}></template>
          *     {children}
          *   </my-component>)
@@ -317,7 +321,7 @@ export async function transform(
          *       ssr: false,
          *       loading: () => {
          *         return (<>
-         *           ${htmlToJsxWithStyleObject(cmpTag, styleObject).slice(0, -1)} suppressHydrationWarning={true} {...props}>
+         *           ${htmlToJsxWithStyleObject(cmpTag, styleObject).slice(0, -1)} suppressHydrationWarning={true} {...stencilSafeProps$(props)}>
          *             <template shadowrootmode="open" suppressHydrationWarning={true} dangerouslySetInnerHTML={{ __html: \`${__html}\` }}></template>
          *             {children}
          *           ${htmlToJsxWithStyleObject(cmpEndTag)}
@@ -388,10 +392,17 @@ export async function transform(
       const children = (propObject as Record<string, any>).children;
       const toRender =
         typeof children === 'string' ? `<${tagName} ${props}>${children}</${tagName}>` : `<${tagName} ${props} />`;
+      let declaredOnProps: Record<string, string> = {};
       const { html, styles } = await importedHydrateModule.renderToString(toRender, {
         prettyHtml: true,
         fullDocument: false,
         serializeShadowRoot,
+        afterHydrate: (doc: Document) => {
+          const el = doc.querySelector(tagName);
+          if (el) {
+            declaredOnProps = getDeclaredOnPropAttributes(el);
+          }
+        },
         ...(Object.keys(complexProps).length > 0 && {
           beforeHydrate: (doc: Document) => {
             const el = doc.querySelector(tagName) as any;
@@ -425,14 +436,15 @@ export async function transform(
           lines,
           identifier,
           styles.map(({ content }) => content).filter(Boolean) as string[],
-          strategy
+          strategy,
+          declaredOnProps
         );
       }
 
       /**
        * serialize shadow component
        */
-      return serializeShadowComponent(lines, identifier, styleObject, strategy);
+      return serializeShadowComponent(lines, identifier, styleObject, strategy, declaredOnProps);
     })
   );
 
@@ -445,7 +457,10 @@ export async function transform(
       : '';
 
   const isDev = jsxImportReferences.some((ref) => ref.includes('jsxDEV'));
-  const result = await esbuildTransform(nextImports + componentDeclarations.join(NEW_LINE), {
+  // A module that already went through another `stencilSSR()` instance declares the helper.
+  const safePropsHelper =
+    componentDeclarations.length > 0 && !/^const stencilSafeProps\$ =/m.test(code) ? SAFE_PROPS_HELPER : '';
+  const result = await esbuildTransform([nextImports, safePropsHelper, ...componentDeclarations].join(NEW_LINE), {
     loader: 'jsx',
     jsx: 'automatic', // Use React 17+ JSX transform
     format: 'esm',

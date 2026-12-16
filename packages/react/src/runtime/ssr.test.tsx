@@ -112,6 +112,76 @@ describe('SSR Boolean attributes & shadowrootdelegatesfocus', () => {
     expect(htmlArg).toContain('title="Test"');
   });
 
+  it('should not serialize a spread string on* prop as an inline handler attribute', async () => {
+    const Component = createComponent({
+      tagName: 'test-component',
+      properties: {},
+      hydrateModule: Promise.resolve(mockHydrateModule),
+    });
+
+    await Component({ ONCLICK: 'alert(1)', onMouseOver: 'alert(1)' } as any);
+
+    const [htmlArg] = capturedRenderToStringArgs[0];
+    expect(htmlArg.toLowerCase()).not.toContain('onclick');
+    expect(htmlArg.toLowerCase()).not.toContain('onmouseover');
+  });
+
+  it('should not serialize a spread prop whose name would break out of the attribute', async () => {
+    const Component = createComponent({
+      tagName: 'test-component',
+      properties: {},
+      hydrateModule: Promise.resolve(mockHydrateModule),
+    });
+
+    await Component({ 'a onclick=alert(1) b': 'v', 'x"><img src=x onerror=alert(1)><i a': 'v' } as any);
+
+    const [htmlArg] = capturedRenderToStringArgs[0];
+    expect(htmlArg).toMatch(/^<test-component suppressHydrationWarning="true">/);
+  });
+
+  it('should serialize a declared prop whose name starts with on', async () => {
+    const Component = createComponent({
+      tagName: 'test-component',
+      properties: { online: 'online' },
+      hydrateModule: Promise.resolve(mockHydrateModule),
+    });
+
+    await Component({ online: 'yes' } as any);
+
+    const [htmlArg] = capturedRenderToStringArgs[0];
+    expect(htmlArg).toContain('online="yes"');
+  });
+
+  it('should apply a complex prop whose name starts with on before hydrating', async () => {
+    const Component = createComponent({
+      tagName: 'test-component',
+      properties: {},
+      hydrateModule: Promise.resolve(mockHydrateModule),
+    });
+    const steps = [{ title: 'Welcome' }];
+
+    await Component({ onboardingSteps: steps } as any);
+
+    const [, renderOptions] = capturedRenderToStringArgs[0];
+    const el = {} as Record<string, unknown>;
+    renderOptions.beforeHydrate({ querySelector: () => el });
+    expect(el.onboardingSteps).toBe(steps);
+  });
+
+  it('should not pass a spread innerHTML prop to the hydrate module', async () => {
+    const Component = createComponent({
+      tagName: 'test-component',
+      properties: {},
+      hydrateModule: Promise.resolve(mockHydrateModule),
+    });
+
+    await Component({ innerHTML: ['<img src="x" onerror="alert(1)">'] } as any);
+
+    const [htmlArg, renderOptions] = capturedRenderToStringArgs[0];
+    expect(htmlArg.toLowerCase()).not.toContain('innerhtml');
+    expect(renderOptions.beforeHydrate).toBeUndefined();
+  });
+
   it('should include shadowrootdelegatesfocus when present in Stencil output', async () => {
     // Mock hydrate module that returns HTML with shadowrootdelegatesfocus
     const mockWithDelegatesFocus = {
@@ -342,6 +412,31 @@ describe('SSR Boolean attributes & shadowrootdelegatesfocus', () => {
     const [lightDom] = capturedRenderToStringArgs[0];
     expect(lightDom).toContain('<my-component slot="start" icon-name="home">Label</my-component>');
     expect(lightDom).not.toContain('<template');
+  });
+
+  it('should not serialize a spread string on* prop on a nested Stencil SSR child', async () => {
+    const { renderToString } = await import('react-dom/server');
+    const realRenderToString = (await vi.importActual<typeof import('react-dom/server')>('react-dom/server'))
+      .renderToString;
+    vi.mocked(renderToString).mockImplementationOnce((element) => realRenderToString(element as React.ReactElement));
+
+    const ParentComponent = createComponent({
+      tagName: 'my-button',
+      properties: {},
+      hydrateModule: Promise.resolve(mockHydrateModule),
+    });
+    const ChildComponent = createComponent({
+      tagName: 'my-component',
+      properties: {},
+      hydrateModule: Promise.resolve(mockHydrateModule),
+    });
+
+    await ParentComponent({
+      children: React.createElement(ChildComponent as any, { ONCLICK: 'alert(1)' }, 'Label'),
+    });
+
+    const [lightDom] = capturedRenderToStringArgs[0];
+    expect(lightDom).toContain('<my-component>Label</my-component>');
   });
 
   it('should resolve deeply nested async Stencil SSR grandchild without error', async () => {

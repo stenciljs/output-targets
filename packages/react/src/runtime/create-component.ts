@@ -59,6 +59,43 @@ export const mergeClassNames = (
   return finalClassNames.join(' ');
 };
 
+/**
+ * Release a server-rendered host from Stencil v5's streaming parse gate.
+ *
+ * The gate holds an SSR host (one with an `s-id`) until the end marker `<!--e.{s-id}-->` that
+ * `renderToString()` writes as its last child arrives. The React SSR wrapper rebuilds the host from
+ * React's own children, so that marker is lost. React only hydrates a host once its markup has
+ * fully arrived, so once it hands us the host we can tell the gate with the `s-end` attribute.
+ * Stencil's hydration removes it again.
+ * @param host the host element React hydrated
+ */
+export const releaseSsrHost = (host: Element) => {
+  if (host.hasAttribute('s-id')) {
+    host.setAttribute('s-end', '');
+  }
+};
+
+const HTML_SINK_PROPS = new Set(['innerHTML', 'outerHTML']);
+
+/**
+ * Drops anything a spread object could use to inject markup or script, since
+ * `innerHTML`/`outerHTML` get set as properties and an undeclared `on*` prop
+ * that isn't a function gets written as an inline handler attribute.
+ */
+export const withoutUnsafeProps = (props: Record<string, unknown>, isDeclared: (name: string) => boolean) => {
+  const safeProps: Record<string, unknown> = {};
+  for (const [name, value] of Object.entries(props)) {
+    if (HTML_SINK_PROPS.has(name)) {
+      continue;
+    }
+    if (/^on/i.test(name) && typeof value !== 'function' && !isDeclared(name)) {
+      continue;
+    }
+    safeProps[name] = value;
+  }
+  return safeProps;
+};
+
 // `useLayoutEffect` warns during server rendering and the reconciliation is
 // client-only anyway, so fall back to `useEffect` on the server.
 const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? React.useLayoutEffect : React.useEffect;
@@ -76,10 +113,17 @@ export const createComponent = <
   defineCustomElement,
   tagName,
   transformTag,
+  ssrEndMarker,
   ...options
 }: Options<I, E> & {
   defineCustomElement: () => void;
   transformTag?: (tagName: string) => string;
+  /**
+   * Release server-rendered hosts from Stencil v5's streaming parse gate (see `releaseSsrHost`).
+   * Set by the generator for Stencil v5 projects only: v4 has no parse gate and would never
+   * remove the attribute.
+   */
+  ssrEndMarker?: boolean;
 }): StencilReactComponent<I, E, C, R> => {
   if (typeof defineCustomElement !== 'undefined') {
     defineCustomElement();
@@ -118,6 +162,9 @@ export const createComponent = <
     const setRef = React.useCallback(
       (node: I | null) => {
         elementRef.current = node;
+        if (ssrEndMarker && node) {
+          releaseSsrHost(node);
+        }
         if (typeof ref === 'function') {
           ref(node);
         } else if (ref !== null && ref !== undefined) {
@@ -127,7 +174,10 @@ export const createComponent = <
       [ref]
     );
 
-    return React.createElement(ReactComponent, { ...restProps, ref: setRef } as any);
+    return React.createElement(ReactComponent, {
+      ...withoutUnsafeProps(restProps, (name) => name in options.elementClass.prototype),
+      ref: setRef,
+    } as any);
   });
 
   WrappedComponent.displayName = options.displayName ?? finalTagName;
