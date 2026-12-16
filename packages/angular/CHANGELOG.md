@@ -1,3 +1,39 @@
+## [1.6.0](https://github.com/stenciljs/output-targets/compare/@stencil/angular-output-target@1.5.3...@stencil/angular-output-target@1.6.0) (2026-11-10)
+
+
+### :rocket: Enhancement
+
+* **angular:** server-render wrapper inputs for Stencil v5 SSR ([#879](https://github.com/stenciljs/output-targets/issues/879)) ([c062a15](https://github.com/stenciljs/output-targets/commit/c062a1549a5ad01340fef44827bab29a480d98ae))
+
+## [1.5.3](https://github.com/stenciljs/output-targets/compare/@stencil/angular-output-target@1.5.2...@stencil/angular-output-target@1.5.3) (2026-10-29)
+
+
+### :bug: Bug Fix
+
+* **angular:** wizard generates a bootstrap module for loader integration ([65a3b5e](https://github.com/stenciljs/output-targets/commit/65a3b5ecc6296ef5819f88456fd007324aa714fe))
+
+
+## [1.5.2](https://github.com/stenciljs/output-targets/compare/@stencil/angular-output-target@1.5.1...@stencil/angular-output-target@1.5.2) (2026-10-08)
+
+
+### :bug: Bug Fix
+
+* **angular:** v5 always use unified `components.d.ts` for types ([0027275](https://github.com/stenciljs/output-targets/commit/0027275a692859938a76d1d5324d12a413651a71))
+
+## [1.5.1](https://github.com/stenciljs/output-targets/compare/@stencil/angular-output-target@1.5.0...@stencil/angular-output-target@1.5.1) (2026-10-06)
+
+
+### :bug: Bug Fix
+
+* **angular:** support `generateExportMaps` config option (v5 only) ([b8413e2](https://github.com/stenciljs/output-targets/commit/b8413e29aae6c293fec88b48431cbe2bc6f94cef))
+
+## [1.5.0](https://github.com/stenciljs/output-targets/compare/@stencil/angular-output-target@1.4.1...@stencil/angular-output-target@1.5.0) (2026-09-11)
+
+
+### :rocket: Enhancement
+
+* **angular:** support setting boolean props by attribute presence ([#842](https://github.com/stenciljs/output-targets/issues/842)) ([6e5fed2](https://github.com/stenciljs/output-targets/commit/6e5fed25a0d8f06196064f777583d6f8153ba156))
+
 ## [1.4.1](https://github.com/stenciljs/output-targets/compare/@stencil/angular-output-target@1.4.0...@stencil/angular-output-target@1.4.1) (2026-07-14)
 
 

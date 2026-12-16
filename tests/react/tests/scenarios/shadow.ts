@@ -114,11 +114,15 @@ export const testScenarios: Record<ShadowComponents, () => void> = {
         return this.skip()
       }
       await browser.url('/checkbox-shadow')
-      await browser.execute((el: any) => el.setFocus(), await $('my-checkbox'))
-      const isFocused = await browser.execute(() => {
-        const el = document.querySelector('my-checkbox') as any
-        return el?.shadowRoot?.activeElement?.tagName.toLowerCase() === 'input'
-      })
+      // React can still swap out the server-rendered element after load, so focus and check the same element,
+      // retrying until it sticks.
+      const isFocused = await browser.waitUntil(() =>
+        browser.execute(async () => {
+          const el = document.querySelector('my-checkbox') as any
+          await el?.setFocus()
+          return el?.shadowRoot?.activeElement?.tagName.toLowerCase() === 'input'
+        })
+      )
       expect(isFocused).toBe(true)
     })
   },
@@ -162,6 +166,38 @@ export const testScenarios: Record<ShadowComponents, () => void> = {
     it('should render without errors', async () => {
       await browser.url('/my-toggle-shadow')
       await expect($('my-toggle')).toBePresent()
+    })
+  },
+  'classname-merge-shadow': () => {
+    it('should merge app className with runtime-managed host classes', async () => {
+      await browser.url('/classname-merge-shadow')
+      const checkbox = $('my-checkbox')
+      await expect(checkbox).toBePresent()
+
+      // The Stencil runtime manages these classes on the host.
+      await expect(checkbox).toHaveElementClass(expect.stringContaining('hydrated'))
+      await expect(checkbox).toHaveElementClass(expect.stringContaining('interactive'))
+
+      // Apply the validation classes the way a form library would (via className).
+      await $('.apply-classes').click()
+      await browser.waitUntil(async () => ((await checkbox.getAttribute('class')) ?? '').includes('ion-invalid'))
+
+      // App-supplied classes coexist with the runtime-managed classes.
+      const appliedClass = await checkbox.getAttribute('class')
+      expect(appliedClass).toContain('ion-invalid')
+      expect(appliedClass).toContain('ion-touched')
+      expect(appliedClass).toContain('hydrated')
+      expect(appliedClass).toContain('interactive')
+
+      // Dropping the className removes only the app classes, not the runtime ones.
+      await $('.remove-classes').click()
+      await browser.waitUntil(async () => !((await checkbox.getAttribute('class')) ?? '').includes('ion-invalid'))
+
+      const removedClass = await checkbox.getAttribute('class')
+      expect(removedClass).not.toContain('ion-invalid')
+      expect(removedClass).not.toContain('ion-touched')
+      expect(removedClass).toContain('hydrated')
+      expect(removedClass).toContain('interactive')
     })
   },
 }

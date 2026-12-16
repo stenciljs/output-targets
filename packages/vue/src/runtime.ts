@@ -8,8 +8,10 @@ import {
   PropType,
   Ref,
   ref,
+  ssrContextKey,
   withDirectives,
 } from 'vue';
+import type { RouteLocationRaw } from 'vue-router';
 import type { InputProps } from './types';
 
 export { defineStencilSSRComponent } from './ssr';
@@ -33,31 +35,132 @@ const ARIA_PROP_PREFIX = 'aria';
 const EMPTY_PROP = Symbol();
 const DEFAULT_EMPTY_PROP = { default: EMPTY_PROP };
 
+/**
+ * Server rendering options (the output target's `ssrPropModule`).
+ */
+interface SsrOptions {
+  /** The component library's `ssrProp()`, which hands a value to Stencil's server render. */
+  ssrProp: (value: any) => any;
+  /** Props whose attribute isn't Stencil's dash-cased prop name. */
+  attributes?: Record<string, string>;
+  /** Props whose every value goes through `ssrProp()`: no attribute, or not a primitive type. */
+  refs?: string[];
+}
+
+/**
+ * Stencil's own prop name to attribute name conversion (`prop1` -> `prop-1`).
+ */
+const toDashCase = (str: string): string =>
+  str
+    .replace(/([A-Z0-9])/g, (match) => ` ${match[0]}`)
+    .trim()
+    .split(' ')
+    .join('-')
+    .toLowerCase();
+
+/**
+ * HTML's boolean attributes, as Vue's server renderer lists them (`isBooleanAttr` in
+ * `@vue/shared`). It renders any of these by presence alone, even on a custom element: a truthy
+ * value as a bare attribute, and `false` not at all. Its check is case-sensitive, though, and it
+ * keeps a custom element's attribute names as written, so `Selected` gets past it. HTML attribute
+ * names aren't case-sensitive: Stencil's parser (and the browser) read it as `selected`.
+ */
+const HTML_BOOLEAN_ATTRIBUTES = new Set(
+  (
+    'itemscope,allowfullscreen,formnovalidate,ismap,nomodule,novalidate,readonly,async,autofocus,autoplay,' +
+    'controls,default,defer,disabled,hidden,inert,loop,open,required,reversed,scoped,seamless,checked,muted,' +
+    'multiple,selected'
+  ).split(',')
+);
+
+/**
+ * The attribute a prop is server-rendered as, for Stencil's `renderToString()` to read. Vue's
+ * server renderer drops objects and keeps a custom element's prop names as written (`firstName`
+ * parses as `firstname`), so each prop is written under its attribute name:
+ * - a string or number as itself, and `true` as an empty attribute, so the component's first
+ *   render in the browser sees them too;
+ * - `false`, anything that isn't a primitive, and any value for a prop in `refs` through
+ *   `ssrProp()`, which gives the server render the exact value and leaves no attribute behind.
+ *   (Stencil reads any attribute on a boolean prop as `true`.)
+ *
+ * An HTML boolean attribute name such as `selected` is written capitalised (`Selected`), so Vue
+ * renders its value instead of only its presence.
+ *
+ * @returns `[name, value]`, or `undefined` to leave the attribute off
+ */
+const toServerAttribute = (prop: string, value: unknown, ssr: SsrOptions): [string, string] | undefined => {
+  if (value == null) return undefined;
+  let name = ssr.attributes?.[prop] ?? toDashCase(prop);
+  if (HTML_BOOLEAN_ATTRIBUTES.has(name)) name = name[0].toUpperCase() + name.slice(1);
+  if (
+    ssr.refs?.includes(prop) ||
+    value === false ||
+    (typeof value !== 'string' && typeof value !== 'number' && value !== true)
+  ) {
+    return [name, ssr.ssrProp(value)];
+  }
+  return [name, value === true ? '' : String(value)];
+};
+
 interface NavManager<T = any> {
   navigate: (options: T) => void;
 }
 
+/**
+ * Split a class attribute value into tokens the way `DOMTokenList` does, on runs of ASCII
+ * whitespace. A single-space split leaves whitespace inside the tokens of a multi-line class
+ * attribute, and `classList` rejects those. The token set has to match the DOM's exactly: one
+ * we record that the DOM never produced can never be removed again.
+ *
+ * React's `splitClassName` gets away with a looser `\s+` because it rewrites the whole `class`
+ * attribute, so its own tokens become the truth. We mutate individual tokens on an element the
+ * DOM already tokenized, so the two regexes are deliberately different.
+ */
 const getComponentClasses = (classes: unknown) => {
-  return (classes as string)?.split(' ') || [];
+  return ((classes as string)?.split(/[ \t\n\f\r]+/) || []).filter((className) => className.length > 0);
 };
 
+/**
+ * Sync the classes Vue supplied onto the host element, and return the ones it didn't supply
+ * (Stencil's `hydrated` and `sc-*` scope classes, plus anything added imperatively) so Vue's
+ * class patch doesn't wipe them. Vue merges that return value back with `attrs.class`.
+ *
+ * We read `previousVueClasses` for last render's Vue classes, then rewrite it with this
+ * render's.
+ *
+ * Classes Vue has stopped supplying have to come off the element before that return value is
+ * computed, or a stale one gets reported back as a class Vue never supplied and rewritten on
+ * every later render. Deleting the removal loop reintroduces issue #835.
+ */
 const syncElementClasses = (
   ref: Ref<HTMLElement | undefined>,
-  componentClasses: Set<string>,
+  previousVueClasses: Set<string>,
+  vueClasses: unknown,
   defaultClasses: string[] = []
 ) => {
+  const nextClasses = new Set(getComponentClasses(vueClasses));
+
   if (ref?.value) {
     const element = ref.value;
+    // drops the vue classes that are no longer bound
+    previousVueClasses.forEach((c) => {
+      if (!nextClasses.has(c)) {
+        element.classList.remove(c);
+      }
+    });
     // makes sure vue classes are on the actual element
-    componentClasses.forEach((c) => {
-      if (!!c && !element.classList.contains(c)) {
+    nextClasses.forEach((c) => {
+      if (!element.classList.contains(c)) {
         element.classList.add(c);
       }
     });
   }
 
+  previousVueClasses.clear();
+  nextClasses.forEach((c) => previousVueClasses.add(c));
+
   return [...Array.from(ref.value?.classList || []), ...defaultClasses].filter((c: string, i, self) => {
-    return !componentClasses.has(c) && self.indexOf(c) === i;
+    return !nextClasses.has(c) && self.indexOf(c) === i;
   });
 };
 
@@ -76,6 +179,9 @@ const syncElementClasses = (
  * @prop modelProp - The prop that v-model binds to (i.e. value)
  * @prop modelUpdateEvent - The event that is fired from your Web Component when the value changes (i.e. ionChange)
  * @prop modelUpdateEventAttribute - Property to read value from when the value changes.
+ * @prop transformTagFn - Transforms the tag name at render time.
+ * @prop ssr - Set when the output target's `ssrPropModule` is: how to write the props during
+ * server rendering, for Stencil's `renderToString()`.
  */
 export const defineContainer = <Props, VModelType = string | number | boolean>(
   name: string,
@@ -85,7 +191,8 @@ export const defineContainer = <Props, VModelType = string | number | boolean>(
   modelProp?: string,
   modelUpdateEvent?: string,
   modelUpdateEventAttribute?: string,
-  transformTagFn?: (tagName: string) => string
+  transformTagFn?: (tagName: string) => string,
+  ssr?: SsrOptions
 ) => {
   /**
    * Create a Vue component wrapper around a Web Component.
@@ -114,7 +221,20 @@ export const defineContainer = <Props, VModelType = string | number | boolean>(
     (props, { attrs, slots, emit }) => {
       let modelPropValue = modelProp ? props[modelProp as keyof InputProps<VModelType>] : undefined;
       const containerRef = ref<HTMLElement>();
-      const classes = new Set(getComponentClasses(attrs.class));
+      const previousVueClasses = new Set<string>();
+      const currentInstance = getCurrentInstance();
+
+      /**
+       * While Vue hydrates, the vnode already points at the server-rendered element. Read its
+       * classes from the first render (Stencil's `hydrated` and scope classes, which aren't
+       * Vue's), or Vue's hydration replaces the element's classes with only its own.
+       */
+      if (currentInstance?.vnode.el) {
+        containerRef.value = currentInstance.vnode.el as HTMLElement;
+      }
+
+      // Vue's `renderToString()` provides the SSR context: only set while server rendering
+      const isServer = ssr !== undefined && inject(ssrContextKey, null) != null;
 
       onMounted(() => {
         /**
@@ -165,9 +285,10 @@ export const defineContainer = <Props, VModelType = string | number | boolean>(
         },
       };
 
-      const currentInstance = getCurrentInstance();
       const hasRouter = currentInstance?.appContext?.provides[NAV_MANAGER];
       const navManager: NavManager | undefined = hasRouter ? inject(NAV_MANAGER) : undefined;
+      // Read from globalProperties since vue-router is an optional peer and can't be imported here.
+      const router = currentInstance?.appContext?.config.globalProperties.$router;
 
       const handleRouterLink = (ev: Event) => {
         const { routerLink } = props;
@@ -210,10 +331,6 @@ export const defineContainer = <Props, VModelType = string | number | boolean>(
       return () => {
         modelPropValue = props[modelProp as keyof InputProps<VModelType>];
 
-        getComponentClasses(attrs.class).forEach((value) => {
-          classes.add(value);
-        });
-
         // @ts-expect-error
         const oldClick = props.onClick;
         const handleClick = (ev: Event) => {
@@ -227,7 +344,7 @@ export const defineContainer = <Props, VModelType = string | number | boolean>(
 
         const propsToAdd: Record<string, unknown> = {
           ref: containerRef,
-          class: syncElementClasses(containerRef, classes),
+          class: syncElementClasses(containerRef, previousVueClasses, attrs.class),
           onClick: handleClick,
         };
 
@@ -239,6 +356,8 @@ export const defineContainer = <Props, VModelType = string | number | boolean>(
          */
         for (const key in props) {
           const value = props[key as keyof InputProps<VModelType>];
+          // A route object would stringify to "[object Object]"; it's rendered as the href below instead.
+          if (key === ROUTER_LINK_VALUE && typeof value !== 'string') continue;
           if ((props.hasOwnProperty(key) && value !== EMPTY_PROP) || key.startsWith(ARIA_PROP_PREFIX)) {
             propsToAdd[key as 'ariaLabel'] = value as string;
           }
@@ -272,7 +391,31 @@ export const defineContainer = <Props, VModelType = string | number | boolean>(
         // of components that should become activatable and
         // focusable with router link.
         if (ROUTER_LINK_VALUE in props && props[ROUTER_LINK_VALUE] !== EMPTY_PROP) {
-          propsToAdd.href = props[ROUTER_LINK_VALUE];
+          const routerLink = props[ROUTER_LINK_VALUE];
+          const isLocation = typeof routerLink === 'string' || (typeof routerLink === 'object' && routerLink !== null);
+          if (router && isLocation) {
+            /**
+             * resolve throws for an unknown route or a missing param. Leave the href
+             * off rather than fail the render; navigating still surfaces the error.
+             */
+            try {
+              propsToAdd.href = router.resolve(routerLink as RouteLocationRaw).href;
+            } catch {}
+          } else if (typeof routerLink === 'string') {
+            propsToAdd.href = routerLink;
+          }
+        }
+
+        if (isServer) {
+          for (const prop of componentProps) {
+            // event names are in the prop list too
+            if (emitProps.includes(prop) || !(prop in propsToAdd)) continue;
+            const value = propsToAdd[prop];
+            delete propsToAdd[prop];
+            if (value === EMPTY_PROP) continue;
+            const attribute = toServerAttribute(prop, value, ssr!);
+            if (attribute) propsToAdd[attribute[0]] = attribute[1];
+          }
         }
 
         /**

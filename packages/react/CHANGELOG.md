@@ -1,3 +1,74 @@
+## [1.9.0](https://github.com/stenciljs/output-targets/compare/@stencil/react-output-target@1.8.2...@stencil/react-output-target@1.9.0) (2026-12-09)
+
+
+### :rocket: Enhancement
+
+* **react:** hydrate streamed SSR hosts early with Stencil v5's parse gate ([#894](https://github.com/stenciljs/output-targets/issues/894)) ([ff9e2f0](https://github.com/stenciljs/output-targets/commit/ff9e2f069d0e5c6ed2c84532798090627e21e1b2))
+
+## [1.8.2](https://github.com/stenciljs/output-targets/compare/@stencil/react-output-target@1.8.1...@stencil/react-output-target@1.8.2) (2026-12-02)
+
+
+### :bug: Bug Fix
+
+* **react:** drop unsafe spread props on custom elements ([#892](https://github.com/stenciljs/output-targets/issues/892)) ([82b002d](https://github.com/stenciljs/output-targets/commit/82b002dc2b47cd41a1dd8280a3ba0df5713aadb1))
+* **react:** make `@stencil/core` an optional `peerDependencies` (closes [#889](https://github.com/stenciljs/output-targets/issues/889)) ([#891](https://github.com/stenciljs/output-targets/issues/891)) ([d4ecd90](https://github.com/stenciljs/output-targets/commit/d4ecd90d55bf89f2407d36d8e48bbd640ab93041))
+
+
+## [1.8.1](https://github.com/stenciljs/output-targets/compare/@stencil/react-output-target@1.8.0...@stencil/react-output-target@1.8.1) (2026-11-09)
+
+
+### :bug: Bug Fix
+
+* **react:** more robust ssr template splitting (supports stencil v5 lightDom component `<style>` tags) ([#874](https://github.com/stenciljs/output-targets/issues/874)) ([32abab3](https://github.com/stenciljs/output-targets/commit/32abab3479dd62249a28f6f52e72c6e0fbde7a13))
+
+## [1.8.0](https://github.com/stenciljs/output-targets/compare/@stencil/react-output-target@1.7.0...@stencil/react-output-target@1.8.0) (2026-11-06)
+
+
+### :rocket: Enhancement
+
+* **react:** support v5's `reuseWindow` ([#872](https://github.com/stenciljs/output-targets/issues/872)) ([52f7b76](https://github.com/stenciljs/output-targets/commit/52f7b76a2d42b339bcd137a0bae9fc07ff49490b))
+
+## [1.7.0](https://github.com/stenciljs/output-targets/compare/@stencil/react-output-target@1.6.5...@stencil/react-output-target@1.7.0) (2026-10-28)
+
+
+### :rocket: Enhancement
+
+* **react:** improve performance pure string templates ([#847](https://github.com/stenciljs/output-targets/issues/847)) ([7ef2971](https://github.com/stenciljs/output-targets/commit/7ef297149c3efa3e6ed08d0840ca02bebc46afd4))
+
+
+### :zap: Performance
+
+* **react:** serialize nested Stencil SSR children shallowly ([723a289](https://github.com/stenciljs/output-targets/commit/723a28961d4f86f77bfd5c3b89ed5fb6702327f1)), closes [#849](https://github.com/stenciljs/output-targets/issues/849)
+
+## [1.6.5](https://github.com/stenciljs/output-targets/compare/@stencil/react-output-target@1.6.4...@stencil/react-output-target@1.6.5) (2026-10-09)
+
+
+### :bug: Bug Fix
+
+* **react:** wizard installs output-target as a dep (not devDep) ([f264c14](https://github.com/stenciljs/output-targets/commit/f264c14c92642cc679c4f11a015445bef5ff5ba5))
+
+## [1.6.4](https://github.com/stenciljs/output-targets/compare/@stencil/react-output-target@1.6.3...@stencil/react-output-target@1.6.4) (2026-10-08)
+
+
+### :bug: Bug Fix
+
+* **react:** v5 always use unified `components.d.ts` for types ([f95c22e](https://github.com/stenciljs/output-targets/commit/f95c22e326a2c07d6e8b81716b096574d3b4e3f9))
+
+## [1.6.3](https://github.com/stenciljs/output-targets/compare/@stencil/react-output-target@1.6.2...@stencil/react-output-target@1.6.3) (2026-10-06)
+
+
+### :bug: Bug Fix
+
+* **react:** support `generateExportMaps` config option (v5 only) ([dff36e7](https://github.com/stenciljs/output-targets/commit/dff36e72505829f33853fcfeda33f962ebc33432))
+
+
+## [1.6.2](https://github.com/stenciljs/output-targets/compare/@stencil/react-output-target@1.6.1...@stencil/react-output-target@1.6.2) (2026-08-13)
+
+
+### :bug: Bug Fix
+
+* **react:** merge className with runtime-managed host classes ([#827](https://github.com/stenciljs/output-targets/issues/827)) ([6192e5c](https://github.com/stenciljs/output-targets/commit/6192e5c4bd5488904361216c3cce510a81706fbd))
+
 ## [1.6.1](https://github.com/stenciljs/output-targets/compare/@stencil/react-output-target@1.6.0...@stencil/react-output-target@1.6.1) (2026-07-14)
 
 
