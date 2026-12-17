@@ -53,7 +53,7 @@ export {
       directivesProxyFile,
     } as OutputTargetAngular;
 
-    await generateTransformTagScript(compilerCtx, components, outputTarget, '@example/angular-lib');
+    await generateTransformTagScript(compilerCtx, components, outputTarget);
 
     const scriptPath = join(libraryDirectory, 'scripts', 'patch-transform-selectors.mjs');
     execFileSync(process.execPath, [scriptPath, "(tag) => 'v1-' + tag"]);
