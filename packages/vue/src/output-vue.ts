@@ -103,7 +103,7 @@ import { ${importKeys.join(', ')} } from '@stencil/vue-output-target/runtime';\n
 
   const generateTypeImports = () => {
     if (outputTarget.componentCorePackage !== undefined) {
-      return `import type { ${IMPORT_TYPES} } from '${normalizePath(getPathToJSXTypes(config, outputTarget))}';\n`;
+      return `import type { ${IMPORT_TYPES} } from '${normalizePath(getPathToJSXTypes(config, outputTarget, pkgData))}';\n`;
     }
 
     // Only needed without a componentCorePackage - package.json may have no `types` otherwise
@@ -174,7 +174,7 @@ import { ${importKeys.join(', ')} } from '@stencil/vue-output-target/runtime';\n
 export function generateComponentProxy(
   config: Config,
   component: ComponentCompilerMeta,
-  _pkgData: PackageJSON,
+  pkgData: PackageJSON,
   outputTarget: OutputTargetVue,
   _rootDir: string
 ) {
@@ -190,7 +190,7 @@ export function generateComponentProxy(
 /* auto-generated vue proxies */
 import { ${importKeys.join(', ')} } from '@stencil/vue-output-target/runtime';\n`;
 
-  const typeImports = `import type { ${IMPORT_TYPES} } from '${getPathToJSXTypes(config, outputTarget)}';\n`;
+  const typeImports = `import type { ${IMPORT_TYPES} } from '${getPathToJSXTypes(config, outputTarget, pkgData)}';\n`;
 
   const sourceImport = `import { defineCustomElement as define${pascalImport} } from '${getComponentModule(
     config,
@@ -278,7 +278,7 @@ export function getPathToCorePackageLoader(config: Config, outputTarget: OutputT
   return normalizePath(path.join(basePkg, defaultLoaderDir));
 }
 
-export function getPathToJSXTypes(config: Config, outputTarget: OutputTargetVue): string {
+export function getPathToJSXTypes(config: Config, outputTarget: OutputTargetVue, pkgData?: PackageJSON): string {
   const basePkg = outputTarget.componentCorePackage || '';
 
   // `components.d.ts` holds every component type, whichever output the proxies are built on
@@ -292,7 +292,13 @@ export function getPathToJSXTypes(config: Config, outputTarget: OutputTargetVue)
   if (typesTarget) {
     const rawDir = typesTarget.dir || 'dist/types';
     const relDir = config.rootDir && path.isAbsolute(rawDir) ? path.relative(config.rootDir, rawDir) : rawDir;
-    return normalizePath(path.join(basePkg, relDir, 'components'));
+    const subpath = normalizePath(path.join(relDir, 'components'));
+    // a hand-written exports map usually blocks deep `dist/` imports: fall back to the root,
+    // which must then re-export the component types (`export * from './components'`)
+    if (pkgData && pkgData.name === outputTarget.componentCorePackage && !isExported(pkgData.exports, subpath)) {
+      return normalizePath(basePkg);
+    }
+    return normalizePath(path.join(basePkg, subpath));
   }
 
   // v4 'dist-custom-elements': append customElementsDir
@@ -302,6 +308,31 @@ export function getPathToJSXTypes(config: Config, outputTarget: OutputTargetVue)
 
   // v4 lazy: package root
   return normalizePath(basePkg);
+}
+
+/**
+ * Whether a package `exports` map lets consumers import `subpath` (no map: everything is).
+ * Exact keys and `*` patterns; a `null` target blocks.
+ */
+export function isExported(exportsField: unknown, subpath: string): boolean {
+  if (exportsField == null) return true;
+  if (typeof exportsField !== 'object' || Array.isArray(exportsField)) return false;
+  const map = exportsField as Record<string, unknown>;
+  const specifier = `./${subpath}`;
+  if (specifier in map) return map[specifier] !== null;
+  // as Node resolves: the matching pattern with the longest prefix wins
+  const best = Object.keys(map)
+    .filter((key) => {
+      const star = key.indexOf('*');
+      return (
+        star !== -1 &&
+        specifier.length >= key.length - 1 &&
+        specifier.startsWith(key.slice(0, star)) &&
+        specifier.endsWith(key.slice(star + 1))
+      );
+    })
+    .sort((a, b) => b.indexOf('*') - a.indexOf('*'))[0];
+  return best !== undefined && map[best] !== null;
 }
 
 export const GENERATED_DTS = 'components.d.ts';

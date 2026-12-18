@@ -6,6 +6,7 @@ import {
   generateComponentProxy,
   generateBarrelFile,
   getPathToJSXTypes,
+  isExported,
   usesExportMaps,
 } from './output-vue';
 import { PackageJSON, OutputTargetVue } from './types';
@@ -263,5 +264,63 @@ describe('getPathToJSXTypes in Stencil v5', () => {
     expect(
       getPathToJSXTypes(config, { componentCorePackage: 'my-lib', includeImportCustomElements: true } as any)
     ).toBe('my-lib/build/typings/components');
+  });
+
+  describe('with a hand-written exports map', () => {
+    const config = {
+      rootDir: '/project',
+      outputTargets: [{ type: 'loader-bundle' }, { type: 'types', dir: '/project/dist/types' }],
+    } as unknown as Config;
+    const outputTarget = { componentCorePackage: 'my-lib' } as OutputTargetVue;
+    const pkg = (exports: unknown) => ({ name: 'my-lib', types: 'dist/types/index.d.ts', exports }) as PackageJSON;
+
+    it('falls back to the package root when the types dir is not exported', () => {
+      expect(getPathToJSXTypes(config, outputTarget, pkg({ '.': './dist/index.js' }))).toBe('my-lib');
+    });
+
+    it('keeps the types dir when it is exported', () => {
+      expect(getPathToJSXTypes(config, outputTarget, pkg({ '.': './x.js', './dist/*': './dist/*' }))).toBe(
+        'my-lib/dist/types/components'
+      );
+    });
+
+    it('keeps the types dir without an exports map', () => {
+      expect(getPathToJSXTypes(config, outputTarget, pkg(undefined))).toBe('my-lib/dist/types/components');
+    });
+
+    it("ignores another package's exports map", () => {
+      const other = { ...pkg({ '.': './x.js' }), name: 'my-lib-vue' };
+      expect(getPathToJSXTypes(config, outputTarget, other)).toBe('my-lib/dist/types/components');
+    });
+
+    it('uses the resolved path in the generated proxies', () => {
+      const text = generateProxies(
+        config,
+        [],
+        pkg({ '.': './dist/index.js' }),
+        { ...outputTarget, proxiesFile: '../vue/src/proxies.ts' } as OutputTargetVue,
+        '/project'
+      );
+      expect(text).toContain("import type { JSX } from 'my-lib';");
+    });
+  });
+});
+
+describe('isExported', () => {
+  it('allows everything without a map', () => {
+    expect(isExported(undefined, 'dist/types/components')).toBe(true);
+  });
+
+  it('matches exact keys and patterns', () => {
+    expect(isExported({ './dist/types/components': './a.d.ts' }, 'dist/types/components')).toBe(true);
+    expect(isExported({ './dist/*': './dist/*' }, 'dist/types/components')).toBe(true);
+    expect(isExported({ './dist/*.js': './dist/*.js' }, 'dist/types/components')).toBe(false);
+  });
+
+  it('blocks paths the map leaves out, targets set to null, and root-only maps', () => {
+    expect(isExported({ '.': './index.js', './loader': './loader.js' }, 'dist/types/components')).toBe(false);
+    expect(isExported({ './dist/*': './dist/*', './dist/types/*': null }, 'dist/types/components')).toBe(false);
+    expect(isExported({ import: './index.js', types: './index.d.ts' }, 'dist/types/components')).toBe(false);
+    expect(isExported('./index.js', 'dist/types/components')).toBe(false);
   });
 });

@@ -59,6 +59,22 @@ export const mergeClassNames = (
   return finalClassNames.join(' ');
 };
 
+/**
+ * Release a server-rendered host from Stencil v5's streaming parse gate.
+ *
+ * The gate holds an SSR host (one with an `s-id`) until the end marker `<!--e.{s-id}-->` that
+ * `renderToString()` writes as its last child arrives. The React SSR wrapper rebuilds the host from
+ * React's own children, so that marker is lost. React only hydrates a host once its markup has
+ * fully arrived, so once it hands us the host we can tell the gate with the `s-end` attribute.
+ * Stencil's hydration removes it again.
+ * @param host the host element React hydrated
+ */
+export const releaseSsrHost = (host: Element) => {
+  if (host.hasAttribute('s-id')) {
+    host.setAttribute('s-end', '');
+  }
+};
+
 const HTML_SINK_PROPS = new Set(['innerHTML', 'outerHTML']);
 
 /**
@@ -97,10 +113,17 @@ export const createComponent = <
   defineCustomElement,
   tagName,
   transformTag,
+  ssrEndMarker,
   ...options
 }: Options<I, E> & {
   defineCustomElement: () => void;
   transformTag?: (tagName: string) => string;
+  /**
+   * Release server-rendered hosts from Stencil v5's streaming parse gate (see `releaseSsrHost`).
+   * Set by the generator for Stencil v5 projects only: v4 has no parse gate and would never
+   * remove the attribute.
+   */
+  ssrEndMarker?: boolean;
 }): StencilReactComponent<I, E, C, R> => {
   if (typeof defineCustomElement !== 'undefined') {
     defineCustomElement();
@@ -139,6 +162,9 @@ export const createComponent = <
     const setRef = React.useCallback(
       (node: I | null) => {
         elementRef.current = node;
+        if (ssrEndMarker && node) {
+          releaseSsrHost(node);
+        }
         if (typeof ref === 'function') {
           ref(node);
         } else if (ref !== null && ref !== undefined) {
