@@ -20,6 +20,7 @@ export const createComponentWrappers = ({
   transformTag,
   exportMaps,
   typesFromComponentsFile,
+  ssrEndMarker,
 }: {
   stencilPackageName: string;
   components: ComponentCompilerMeta[];
@@ -35,6 +36,7 @@ export const createComponentWrappers = ({
   transformTag?: boolean;
   exportMaps?: boolean;
   typesFromComponentsFile?: boolean;
+  ssrEndMarker?: boolean;
 }) => {
   const files: Record<string, string> = {};
 
@@ -78,6 +80,7 @@ export const createComponentWrappers = ({
       exportMaps,
       typesFromComponentsFile,
       transformTag,
+      ssrEndMarker,
     });
 
     /**
