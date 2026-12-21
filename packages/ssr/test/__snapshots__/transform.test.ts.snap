@@ -512,7 +512,7 @@ const stencilSafeProps$ = (props, declared = {}) => {
   return safeProps;
 };
 const MyComponent$0 = ({ children, ...props }) => {
-  return /* @__PURE__ */ jsxDEV("div", { style: { display: "contents" }, suppressHydrationWarning: true, children: [
+  return /* @__PURE__ */ jsxDEV("div", { style: { display: "contents" }, suppressHydrationWarning: true, slot: props.slot, children: [
     /* @__PURE__ */ jsxDEV("style", { href: "stencil-my-component", precedence: "stencil", id: "my-component", dangerouslySetInnerHTML: { __html: "/*!@:host*/.sc-my-component-h{display:block;color:green}" } }, void 0, false, {
       lineNumber: 21,
       columnNumber: 8
@@ -531,7 +531,7 @@ const MyComponent$0 = ({ children, ...props }) => {
   });
 };
 const MyComponent$1 = ({ children, ...props }) => {
-  return /* @__PURE__ */ jsxDEV("div", { style: { display: "contents" }, suppressHydrationWarning: true, children: [
+  return /* @__PURE__ */ jsxDEV("div", { style: { display: "contents" }, suppressHydrationWarning: true, slot: props.slot, children: [
     /* @__PURE__ */ jsxDEV("style", { href: "stencil-my-component", precedence: "stencil", id: "my-component", dangerouslySetInnerHTML: { __html: "/*!@:host*/.sc-my-component-h{display:block;color:green}" } }, void 0, false, {
       lineNumber: 34,
       columnNumber: 8
@@ -550,7 +550,7 @@ const MyComponent$1 = ({ children, ...props }) => {
   });
 };
 const MyComponentDelegatesFocus$2 = ({ children, ...props }) => {
-  return /* @__PURE__ */ jsxDEV("div", { style: { display: "contents" }, suppressHydrationWarning: true, children: [
+  return /* @__PURE__ */ jsxDEV("div", { style: { display: "contents" }, suppressHydrationWarning: true, slot: props.slot, children: [
     /* @__PURE__ */ jsxDEV("style", { href: "stencil-my-component-delegates-focus", precedence: "stencil", id: "my-component-delegates-focus", dangerouslySetInnerHTML: { __html: "/*!@:host*/.sc-my-component-delegates-focus-h{display:block;color:green}" } }, void 0, false, {
       lineNumber: 47,
       columnNumber: 8
@@ -573,7 +573,7 @@ const MyComponentDelegatesFocus$2 = ({ children, ...props }) => {
   });
 };
 const MyList$3 = ({ children, ...props }) => {
-  return /* @__PURE__ */ jsxDEV("div", { style: { display: "contents" }, suppressHydrationWarning: true, children: [
+  return /* @__PURE__ */ jsxDEV("div", { style: { display: "contents" }, suppressHydrationWarning: true, slot: props.slot, children: [
     /* @__PURE__ */ jsxDEV("style", { href: "stencil-my-list", precedence: "stencil", id: "my-list", dangerouslySetInnerHTML: { __html: "" } }, void 0, false, {
       lineNumber: 64,
       columnNumber: 8
@@ -591,7 +591,7 @@ const MyList$3 = ({ children, ...props }) => {
   });
 };
 const MyListItem$4 = ({ children, ...props }) => {
-  return /* @__PURE__ */ jsxDEV("div", { style: { display: "contents" }, suppressHydrationWarning: true, children: [
+  return /* @__PURE__ */ jsxDEV("div", { style: { display: "contents" }, suppressHydrationWarning: true, slot: props.slot, children: [
     /* @__PURE__ */ jsxDEV("style", { href: "stencil-my-list-item", precedence: "stencil", id: "my-list-item", dangerouslySetInnerHTML: { __html: "" } }, void 0, false, {
       lineNumber: 76,
       columnNumber: 8
@@ -612,7 +612,7 @@ const MyListItem$4 = ({ children, ...props }) => {
   });
 };
 const MyListItem$5 = ({ children, ...props }) => {
-  return /* @__PURE__ */ jsxDEV("div", { style: { display: "contents" }, suppressHydrationWarning: true, children: [
+  return /* @__PURE__ */ jsxDEV("div", { style: { display: "contents" }, suppressHydrationWarning: true, slot: props.slot, children: [
     /* @__PURE__ */ jsxDEV("style", { href: "stencil-my-list-item", precedence: "stencil", id: "my-list-item", dangerouslySetInnerHTML: { __html: "" } }, void 0, false, {
       lineNumber: 91,
       columnNumber: 8
@@ -633,7 +633,7 @@ const MyListItem$5 = ({ children, ...props }) => {
   });
 };
 const MyListItem$6 = ({ children, ...props }) => {
-  return /* @__PURE__ */ jsxDEV("div", { style: { display: "contents" }, suppressHydrationWarning: true, children: [
+  return /* @__PURE__ */ jsxDEV("div", { style: { display: "contents" }, suppressHydrationWarning: true, slot: props.slot, children: [
     /* @__PURE__ */ jsxDEV("style", { href: "stencil-my-list-item", precedence: "stencil", id: "my-list-item", dangerouslySetInnerHTML: { __html: "" } }, void 0, false, {
       lineNumber: 106,
       columnNumber: 8
@@ -654,7 +654,7 @@ const MyListItem$6 = ({ children, ...props }) => {
   });
 };
 const MyCounter$7 = ({ children, ...props }) => {
-  return /* @__PURE__ */ jsxDEV("div", { style: { display: "contents" }, suppressHydrationWarning: true, children: [
+  return /* @__PURE__ */ jsxDEV("div", { style: { display: "contents" }, suppressHydrationWarning: true, slot: props.slot, children: [
     /* @__PURE__ */ jsxDEV("style", { href: "stencil-my-counter", precedence: "stencil", id: "my-counter", dangerouslySetInnerHTML: { __html: "/*!@:host button*/.sc-my-counter-h button.sc-my-counter{padding:5px 10px;font-size:20px;margin:0 10px}/*!@:host span*/.sc-my-counter-h span.sc-my-counter{font-size:20px;margin:0 10px}" } }, void 0, false, {
       lineNumber: 121,
       columnNumber: 8
