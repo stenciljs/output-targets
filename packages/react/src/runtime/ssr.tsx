@@ -2,7 +2,11 @@ import type { EventName, ReactWebComponent, WebComponentProps } from '@lit/react
 import React, { Component, Fragment, JSXElementConstructor, ReactNode } from 'react';
 import { stringifyCSSProperties } from 'react-style-stringify';
 
-import { createComponent as createComponentWrapper, StencilReactComponent } from './create-component.js';
+import {
+  createComponent as createComponentWrapper,
+  StencilReactComponent,
+  withoutUnsafeProps,
+} from './create-component.js';
 import { possibleStandardNames } from './constants.js';
 
 const LOG_PREFIX = '[react-output-target]';
@@ -48,6 +52,11 @@ export interface RenderToStringOptions {
    * @default 'declarative-shadow-dom'
    */
   serializeShadowRoot?: SerializeShadowRootOptions;
+  /**
+   * Render into one long-lived window instead of creating one for every call, so the SSR runtime
+   * and components are set up once. Stencil v5+ only (see {@link HydrateModule.resetReusableWindows}).
+   */
+  reuseWindow?: boolean;
   /** @deprecated use `beforeSsr` — kept for v4/v5 compatibility */
   beforeHydrate?: (document: Document) => void | Promise<void>;
 }
@@ -66,13 +75,31 @@ export type HydrateModule = {
   renderToString: RenderToString;
   transformTag: (tagName: string) => string;
   setTagTransformer: (transformer: (tagName: string) => string) => void;
+  /**
+   * Exported by SSR modules that support the `reuseWindow` render option (Stencil v5+). Its
+   * presence is how we detect that support: older modules don't have it.
+   */
+  resetReusableWindows?: () => void;
 };
+
+/**
+ * Whether an SSR module supports the `reuseWindow` render option.
+ * @param hydrateModule the SSR module
+ * @returns true for Stencil v5+ SSR modules
+ */
+const supportsReuseWindow = (hydrateModule: HydrateModule) => typeof hydrateModule.resetReusableWindows === 'function';
 interface CreateComponentForServerSideRenderingOptions {
   tagName: string;
   properties: Record<string, string>;
   renderToString: RenderToString;
   serializeShadowRoot?: SerializeShadowRootOptions;
   transformTag?: (tagName: string) => string;
+  /**
+   * Pass `reuseWindow: true` to `renderToString`. Every Stencil component renders with its own
+   * `renderToString` call, so setting the SSR runtime up once instead of per call is a large share
+   * of each render.
+   */
+  reuseWindow?: boolean;
 }
 
 // Marks SSR components so `resolveType` can serialize nested ones shallowly.
@@ -86,16 +113,41 @@ type MarkedSsrComponent = { [stencilSsrOptions]: ShallowComponentOptions };
 
 type AttributeValue = string | number | boolean | Record<string, unknown>;
 
-// Splits props into attribute values (primitives, `style`) keyed by attribute name and
-// complex values applied as properties via `beforeHydrate`. `false` is dropped.
-const splitProps = (props: Record<string, unknown>, properties: Record<string, string>) => {
+// Ties an element in the HTML passed to Stencil to its complex props, which `beforeHydrate` assigns.
+const complexPropsAttribute = 'data-stencil-react-props';
+const complexPropsMarker = new RegExp(` ${complexPropsAttribute}="\\d+"`, 'g');
+
+// What one Stencil render collects from the props of its host and of the Stencil children in its light DOM.
+interface SerializationContext {
+  // complex props by the value of their element's `complexPropsAttribute`
+  complexProps: Map<string, Record<string, unknown>>;
+  // `attributesToProps` from `html-react-parser`, which is only imported on the server
+  attributesToProps: typeof import('html-react-parser').attributesToProps;
+}
+
+// Names go into the HTML unescaped, so a space, quote or `>` could add attributes or markup.
+const isValidAttributeName = (name: string) => /^[^\s\0"'<>\/=]+$/.test(name);
+
+// Splits props into attribute values (primitives, `style`) keyed by attribute name and complex
+// values, which `context` keeps for `beforeHydrate`; their element gets a `complexPropsAttribute`
+// with their id. `false` is dropped.
+const splitProps = (
+  props: Record<string, unknown>,
+  properties: Record<string, string>,
+  context: SerializationContext
+) => {
   const attributes: Record<string, AttributeValue> = {};
   const complexProps: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(props)) {
+  // Complex values go to `beforeHydrate`, so only primitive `on*` values can become handlers.
+  const safeProps = withoutUnsafeProps(props, (name) => Object.hasOwn(properties, name) || !isPrimitive(props[name]));
+  for (const [key, value] of Object.entries(safeProps)) {
     if (typeof value === 'boolean' && value === false) {
       continue;
     }
     const attributeName = possibleStandardNames[key as keyof typeof possibleStandardNames] || properties[key] || key;
+    if (!isValidAttributeName(attributeName)) {
+      continue;
+    }
     if (key === 'style' && typeof value === 'object' && value) {
       attributes[attributeName] = value as Record<string, unknown>;
       continue;
@@ -106,18 +158,28 @@ const splitProps = (props: Record<string, unknown>, properties: Record<string, s
       complexProps[key] = value;
     }
   }
-  return { attributes, complexProps };
+  if (Object.keys(complexProps).length > 0) {
+    const id = String(context.complexProps.size);
+    context.complexProps.set(id, complexProps);
+    attributes[complexPropsAttribute] = id;
+  }
+  return attributes;
 };
 
 const isStencilSsrComponent = (type: unknown): type is MarkedSsrComponent =>
   typeof type === 'function' && stencilSsrOptions in type;
 
-// Parents only need nested Stencil children as tags with attributes. Rendering them fully
-// here ran each child once per ancestor level; the child renders itself once as a real child.
+// Parents only need nested Stencil children as tags with their attributes; their complex props go
+// through `context`. Rendering them fully here ran each child once per ancestor level; the child
+// renders itself once as a real child.
 const createShallowComponent =
-  (options: ShallowComponentOptions) =>
+  (options: ShallowComponentOptions, context: SerializationContext) =>
   ({ children, ...props }: { children?: ReactNode } & Record<string, unknown>) => {
-    const { attributes } = splitProps(props, options.properties);
+    const attributes = splitProps(props, options.properties, context);
+    // React only accepts a `style` object, but callers without type checks can pass a string
+    if (typeof attributes.style === 'string') {
+      attributes.style = context.attributesToProps({ style: attributes.style }).style ?? {};
+    }
     const transformTag = options.transformTag ?? hydrateModuleCache?.transformTag;
     const tagName = transformTag ? transformTag(options.tagName) : options.tagName;
     return React.createElement(tagName, { ...attributes, suppressHydrationWarning: true }, children);
@@ -138,6 +200,62 @@ type ReactNodeExtended =
   | Component<any, any, any>
   | LazyComponent<any, any>
   | ((props: any, deprecatedLegacyContext?: any) => ReactNode);
+
+type ParseHTML = typeof import('html-react-parser').htmlToDOM;
+type ParsedNode = ReturnType<ParseHTML>[number];
+type ParsedElement = import('html-react-parser').Element;
+
+const isParsedElement = (node: ParsedNode): node is ParsedElement => 'name' in node && 'attribs' in node;
+
+/**
+ * Split a component rendered with `renderToString({ fullDocument: false })` into its parts. The
+ * fragment is parsed (so quotes, comments and `<` in attribute values are handled) and the parts
+ * are sliced from the original string, so they keep Stencil's markup exactly.
+ *
+ * Stencil v5 starts a fragment with the `<style>`s its scoped components need (e.g. a scoped
+ * child in the light DOM); those are skipped, as they're also in the results' `styles` and each
+ * nested Stencil component renders its own.
+ *
+ * @param rendered - the fragment
+ * @param tagNames - the tag names the component may have been rendered with
+ * @param parseHTML - `htmlToDOM` from `html-react-parser`, which is only imported on the server
+ * @returns the component's own HTML, its light DOM (when it has no shadow root), its
+ * declarative shadow root (if any)
+ */
+export const splitRenderedComponent = (rendered: string, tagNames: string[], parseHTML: ParseHTML) => {
+  // `htmlToDOM` passes its options to the `DomHandler` too, which records where each node is
+  const indices = { withStartIndices: true, withEndIndices: true } as Parameters<ParseHTML>[1];
+  const nodes = parseHTML(rendered, indices);
+  const host = nodes.find((node): node is ParsedElement => isParsedElement(node) && tagNames.includes(node.name));
+  if (!host) {
+    throw new Error(`Could not find <${tagNames[0]}> in the HTML returned from renderToString`);
+  }
+  const source = (from: ParsedNode[]) =>
+    from.length === 0 ? '' : rendered.slice(from[0].startIndex!, from[from.length - 1].endIndex! + 1);
+
+  const html = source([host]);
+
+  // the shadow root is the host's first element child
+  const firstElement = (host.children as ParsedNode[]).find(isParsedElement);
+  if (firstElement?.name !== 'template' || firstElement.attribs.shadowrootmode !== 'open') {
+    return { html, lightDom: source(host.children as ParsedNode[]), template: undefined };
+  }
+  return {
+    html,
+    lightDom: undefined,
+    template: {
+      delegatesFocus: 'shadowrootdelegatesfocus' in firstElement.attribs,
+      content: source(firstElement.children as ParsedNode[]),
+    },
+  };
+};
+
+/**
+ * Escape a value for a double-quoted HTML attribute.
+ * @param value - the attribute value
+ * @returns the escaped value
+ */
+const escapeAttribute = (value: string) => value.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
 
 /**
  * returns true if the value is a primitive, e.g. string, number, boolean
@@ -223,14 +341,22 @@ const createComponentForServerSideRendering = <I extends HTMLElement, E extends 
     }
 
     /**
+     * `html-react-parser` is a Node.js dependency so we should make sure to only import it when
+     * run on the server and when needed.
+     */
+    const { default: parse, htmlToDOM, attributesToProps } = await import('html-react-parser');
+    const typedParse = parse as unknown as typeof parse.default;
+    const context: SerializationContext = { complexProps: new Map(), attributesToProps };
+
+    /**
      * compose element props into a string; complex (non-primitive) props are banked
      * and applied via beforeHydrate; they never need to be attribute-serialized
      */
-    const { attributes, complexProps } = splitProps(props, options.properties);
+    const attributes = splitProps(props, options.properties, context);
     let stringProps = '';
     for (const [attributeName, value] of Object.entries(attributes)) {
       const serialized = typeof value === 'object' ? stringifyCSSProperties(value) : value;
-      stringProps += ` ${attributeName}="${serialized}"`;
+      stringProps += ` ${attributeName}="${escapeAttribute(String(serialized))}"`;
     }
 
     /**
@@ -248,14 +374,9 @@ const createComponentForServerSideRendering = <I extends HTMLElement, E extends 
       if (!process.env.STENCIL_SSR_DEBUG) {
         console.error = () => {};
       }
-      const awaitedChildren = await resolveComponentTypes(children);
+      const awaitedChildren = await resolveComponentTypes(children, context);
       const { renderToString } = await import('react-dom/server');
-      serializedChildren = renderToString(awaitedChildren)
-        /**
-         * collapse any newline + indentation sequences in the serialized children
-         * to prevent hydration mismatches from formatted React output
-         */
-        .replace(/\n\s+/g, '');
+      serializedChildren = renderToString(awaitedChildren);
     } catch (err: unknown) {
       /**
        * if rendering the light DOM fails, we log a warning and continue to render the component
@@ -274,52 +395,36 @@ const createComponentForServerSideRendering = <I extends HTMLElement, E extends 
 
     const toSerializeWithChildren = `${toSerialize}${serializedChildren}</${transformedTagName}>`;
 
-    /**
-     * first render the component with `prettyHtml` flag so it makes it easier to
-     * access the inner content of the component.
-     */
-    const { html, styles } = await options.renderToString(toSerializeWithChildren, {
+    const { html: renderedHtml, styles } = await options.renderToString(toSerializeWithChildren, {
       fullDocument: false,
       serializeShadowRoot: options.serializeShadowRoot ?? 'declarative-shadow-dom',
-      prettyHtml: true,
-      ...(Object.keys(complexProps).length > 0 && {
+      ...(options.reuseWindow && { reuseWindow: true }),
+      ...(context.complexProps.size > 0 && {
         beforeHydrate: (doc: Document) => {
-          const el = doc.querySelector(transformedTagName) as any;
-          if (el) {
-            for (const [propName, value] of Object.entries(complexProps)) {
-              el[propName] = value;
-            }
-          }
+          doc.querySelectorAll(`[${complexPropsAttribute}]`).forEach((el) => {
+            Object.assign(el, context.complexProps.get(el.getAttribute(complexPropsAttribute)!));
+            el.removeAttribute(complexPropsAttribute);
+          });
         },
       }),
     });
 
-    if (!html) {
+    if (!renderedHtml) {
       throw new Error('No HTML returned from renderToString');
     }
 
-    /**
-     * cut out the inner content of the component
-     */
-    const serializedComponentByLine = html.split('\n');
+    // `beforeHydrate` doesn't reach the markers in `<template>` content, which isn't part of the
+    // document, nor in `<noscript>`, whose content Stencil parses as text
+    const unmarkedHtml = context.complexProps.size > 0 ? renderedHtml.replace(complexPropsMarker, '') : renderedHtml;
+    const { html, lightDom, template } = splitRenderedComponent(
+      unmarkedHtml,
+      [transformedTagName, options.tagName],
+      htmlToDOM
+    );
+    const isShadowComponent = template !== undefined;
+    const delegatesFocus = !!template?.delegatesFocus;
     const hydrationComment = '<!--r.1-->';
-    const isShadowComponent = serializedComponentByLine[1].includes('shadowrootmode="open"');
-    const delegatesFocus = serializedComponentByLine[1].includes('shadowrootdelegatesfocus');
-    let templateContent: undefined | string = undefined;
-    if (isShadowComponent) {
-      const templateEndTag = '  </template>';
-      templateContent = serializedComponentByLine
-        .slice(2, serializedComponentByLine.lastIndexOf(templateEndTag))
-        .join('\n')
-        .trim();
-    }
-
-    /**
-     * `html-react-parser` is a Node.js dependency so we should make sure to only import it when
-     * run on the server and when needed.
-     */
-    const { default: parse } = await import('html-react-parser');
-    const typedParse = parse as unknown as typeof parse.default;
+    const templateContent = template?.content ?? '';
 
     /**
      * Parse the string back into a React component
@@ -342,25 +447,8 @@ const createComponentForServerSideRendering = <I extends HTMLElement, E extends 
              */
             if (!isShadowComponent) {
               const { children, ...customProps } = props || {};
-              const __html = serializedComponentByLine
-                /**
-                 * remove the components outer tags as we want to set the inner content only
-                 */
-                .slice(1, -1)
-                /**
-                 * bring the array back to a string
-                 */
-                .join('\n')
-                .trim()
-                /**
-                 * remove any whitespace between tags that may cause hydration errors
-                 */
-                .replace(/(?<=>)\s+(?=<)/g, '')
-                /**
-                 * collapse any remaining newline + indentation sequences not caught
-                 * by the previous regex (e.g. within text nodes or attribute boundaries)
-                 */
-                .replace(/\n\s+/g, '');
+              // exactly as Stencil rendered it: whitespace in a light DOM component can be content
+              const __html = lightDom ?? '';
 
               const renderStyles =
                 styles.length > 0 &&
@@ -418,9 +506,10 @@ const createComponentForServerSideRendering = <I extends HTMLElement, E extends 
  * the Light DOM of a component as part of Stencils serialization process.
  *
  * @param children - the children to resolve
+ * @param context - collects what the parent's Stencil render needs from the children
  * @returns the resolved children
  */
-async function resolveComponentTypes(children: ReactNode): Promise<ReactNode> {
+async function resolveComponentTypes(children: ReactNode, context: SerializationContext): Promise<ReactNode> {
   /**
    * If the children are a empty or a primitive we can return them directly
    * e.g. `Hello World` or `42` or `null`
@@ -443,7 +532,7 @@ async function resolveComponentTypes(children: ReactNode): Promise<ReactNode> {
       }
 
       if (isIterable(child)) {
-        return resolveComponentTypes(child);
+        return resolveComponentTypes(child, context);
       }
 
       // Only ReactElements have type and props properties
@@ -453,7 +542,7 @@ async function resolveComponentTypes(children: ReactNode): Promise<ReactNode> {
 
       const { type, props } = child as React.ReactElement<object & { children: ReactNode }>;
 
-      const resolvedType = await resolveType(type, props as any);
+      const resolvedType = await resolveType(type, props as any, context);
 
       // If resolveType returned a fully rendered React element (e.g. from an async Stencil SSR
       // component), return it directly — it is already the final output and must not be wrapped
@@ -466,7 +555,7 @@ async function resolveComponentTypes(children: ReactNode): Promise<ReactNode> {
         ...child,
         props: {
           ...props,
-          children: await resolveComponentTypes(props.children),
+          children: await resolveComponentTypes(props.children, context),
         },
         type: resolvedType,
       } as ReactNode;
@@ -475,12 +564,16 @@ async function resolveComponentTypes(children: ReactNode): Promise<ReactNode> {
 }
 
 // Resolve the component type to a primitive element type
-const resolveType = async (type: string | React.JSXElementConstructor<any>, props: any): Promise<ReactNodeExtended> => {
+const resolveType = async (
+  type: string | React.JSXElementConstructor<any>,
+  props: any,
+  context: SerializationContext
+): Promise<ReactNodeExtended> => {
   let resolvedType: ReactNodeExtended = null;
 
   if (isStencilSsrComponent(type)) {
     // Nested Stencil SSR component: emit its tag shallowly instead of running its hydrate pass.
-    return createShallowComponent(type[stencilSsrOptions]);
+    return createShallowComponent(type[stencilSsrOptions], context);
   }
 
   if (typeof type === 'string') {
@@ -509,7 +602,7 @@ const resolveType = async (type: string | React.JSXElementConstructor<any>, prop
       lazyComponent = def;
     }
     // Now resolve the actual component type of the lazy component
-    resolvedType = await resolveType(lazyComponent, props);
+    resolvedType = await resolveType(lazyComponent, props, context);
   } else if (isNativelyRenderedExotic(type)) {
     // React.forwardRef and React.memo objects are handled natively by react-dom/server.
     // Calling their inner render/type functions directly violates React's hook rules.
@@ -525,7 +618,7 @@ const resolveType = async (type: string | React.JSXElementConstructor<any>, prop
   // React.isValidElement narrows to ReactElement, giving `.type` as `string | JSXElementConstructor<any>`.
   // Exotic components return early above, so a valid element here still needs its type resolved.
   if (!isEmpty(resolvedType) && !isPrimitive(resolvedType) && React.isValidElement(resolvedType)) {
-    resolvedType = await resolveType(resolvedType.type, props);
+    resolvedType = await resolveType(resolvedType.type, props, context);
   }
 
   return resolvedType;
@@ -606,6 +699,7 @@ export const createComponent = <
 
     return createComponentForServerSideRendering<I, E>({
       renderToString: resolvedHydrateModule.renderToString,
+      reuseWindow: supportsReuseWindow(resolvedHydrateModule),
       ...options,
     })(props as any);
   }) as unknown as StencilReactComponent<I, E, C, R> & MarkedSsrComponent;
