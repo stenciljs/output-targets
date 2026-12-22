@@ -160,7 +160,11 @@ This project is structured as a monorepo with the following organization:
 - **`@stencil/vue-output-target`**: Produces Vue component wrappers for Stencil components  
 - **`@stencil/ssr`**: Provides server-side rendering utilities for Stencil components in React applications (supports Webpack, Next.js, and Vite)
 
-## Pull Request Guidelines
+## Pull Requests
+
+We appreciate you taking the time to contribute! Before submitting a pull request, we ask that you please create an issue that explains the bug or feature request and let us know that you plan on creating a pull request for it. If an issue already exists, please comment on that issue letting us know you would like to submit a pull request for it. This helps us to keep track of the pull request and make sure there isn't duplicated effort.
+
+### Pull Request Guidelines
 
 When contributing, please ensure your pull request follows these guidelines:
 
