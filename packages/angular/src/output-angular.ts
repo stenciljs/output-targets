@@ -375,7 +375,8 @@ ${createImportStatement(componentLibImports, './angular-component-lib/utils')}${
       isStandaloneBuild,
       inlineComponentProps,
       cmpMeta.events || [],
-      getSsrInputs(outputTarget, internalProps)
+      getSsrInputs(outputTarget, internalProps),
+      cmpMeta.docs
     );
     const moduleDefinition = generateAngularModuleForComponent(cmpMeta.tagName);
     const componentTypeDefinition = createComponentTypeDefinition(
@@ -493,7 +494,8 @@ ${createImportStatement(componentLibImports, './angular-component-lib/utils')}${
     isStandaloneBuild,
     inlineComponentProps,
     cmpMeta.events || [],
-    getSsrInputs(outputTarget, internalProps)
+    getSsrInputs(outputTarget, internalProps),
+    cmpMeta.docs
   );
 
   const moduleDefinition = generateAngularModuleForComponent(cmpMeta.tagName);

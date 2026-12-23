@@ -412,6 +412,31 @@ export class MyComponent {
   });
 });
 
+describe('component jsDoc', () => {
+  it('copies the component jsDoc to the class, one tag per line', () => {
+    const component = createAngularComponentDefinition('my-component', [], [], false, true, [], [], undefined, {
+      text: 'A backdrop',
+      tags: [
+        { name: 'slot', text: 'content' },
+        { name: 'deprecated', text: 'use my-overlay' },
+      ],
+    });
+    expect(component.startsWith(`/**
+ * A backdrop @slot content
+ * @deprecated use my-overlay
+ */
+@ProxyCmp({`)).toBe(true);
+  });
+
+  it('adds no comment when the component has no jsDoc', () => {
+    const component = createAngularComponentDefinition('my-component', [], [], false, true, [], [], undefined, {
+      text: '',
+      tags: [],
+    });
+    expect(component.startsWith('@ProxyCmp({')).toBe(true);
+  });
+});
+
 describe('createComponentTypeDefinition()', () => {
   let testEvents: any[] = [
     {
