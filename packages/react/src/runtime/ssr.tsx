@@ -345,7 +345,6 @@ const createComponentForServerSideRendering = <I extends HTMLElement, E extends 
      * run on the server and when needed.
      */
     const { default: parse, htmlToDOM, attributesToProps } = await import('html-react-parser');
-    const typedParse = parse as unknown as typeof parse.default;
     const context: SerializationContext = { complexProps: new Map(), attributesToProps };
 
     /**
@@ -430,7 +429,7 @@ const createComponentForServerSideRendering = <I extends HTMLElement, E extends 
      * Parse the string back into a React component
      */
     const StencilElement = () =>
-      typedParse(html, {
+      parse(html, {
         transform(reactNode, domNode) {
           /**
            * only render the component we have been serializing before
