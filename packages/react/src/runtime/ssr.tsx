@@ -144,7 +144,9 @@ const splitProps = (
     if (typeof value === 'boolean' && value === false) {
       continue;
     }
-    const attributeName = possibleStandardNames[key as keyof typeof possibleStandardNames] || properties[key] || key;
+    // A declared prop uses its Stencil attribute name, even if it shares a name with a standard HTML
+    // prop (e.g. `maxLength` is `max-length`, not `maxlength`), or Stencil won't set the prop.
+    const attributeName = properties[key] || possibleStandardNames[key as keyof typeof possibleStandardNames] || key;
     if (!isValidAttributeName(attributeName)) {
       continue;
     }

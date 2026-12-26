@@ -36,6 +36,7 @@ vi.mock('./constants.js', () => ({
   possibleStandardNames: {
     className: 'class',
     htmlFor: 'for',
+    tabIndex: 'tabindex',
   },
 }));
 
@@ -151,6 +152,20 @@ describe('SSR Boolean attributes & shadowrootdelegatesfocus', () => {
 
     const [htmlArg] = capturedRenderToStringArgs[0];
     expect(htmlArg).toContain('online="yes"');
+  });
+
+  it('should use the attribute name of a declared prop that is also a standard HTML prop name', async () => {
+    const Component = createComponent({
+      tagName: 'test-component',
+      properties: { tabIndex: 'tab-index' },
+      hydrateModule: Promise.resolve(mockHydrateModule),
+    });
+
+    await Component({ tabIndex: 10 } as any);
+
+    const [htmlArg] = capturedRenderToStringArgs[0];
+    expect(htmlArg).toContain('tab-index="10"');
+    expect(htmlArg).not.toContain('tabindex="10"');
   });
 
   it('should apply a complex prop whose name starts with on before hydrating', async () => {
