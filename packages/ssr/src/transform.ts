@@ -5,6 +5,7 @@ import { transform as esbuildTransform } from 'esbuild';
 import { namedTypes, builders as b } from 'ast-types';
 import { findStaticImports, parseStaticImport } from 'mlly';
 
+import { possibleStandardNames } from './constants.js';
 import { getReactPropertyName } from './react.js';
 import {
   styleObjectToPlain,
@@ -371,6 +372,14 @@ export async function transform(
         .map(([key, value]) => {
           if (key === 'style') {
             return `style="${cssPropertiesToString(value)}"`;
+          }
+          /**
+           * A prop named like a standard HTML prop (e.g. `maxLength`) is serialized as the HTML attribute
+           * (`maxlength`), which is not the attribute Stencil reads for a component prop of that name
+           * (`max-length`). Also set it as a property so the component gets its value.
+           */
+          if (Object.hasOwn(possibleStandardNames, key) && (typeof value !== 'boolean' || value)) {
+            complexProps[key] = value;
           }
           if (typeof value === 'boolean') {
             return value ? `${getReactPropertyName(key)}="true"` : null;
