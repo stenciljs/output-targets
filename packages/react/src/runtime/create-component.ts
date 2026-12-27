@@ -174,8 +174,12 @@ export const createComponent = <
       [ref]
     );
 
+    // Effects don't run on the server, so render the class there.
+    const serverProps = typeof window === 'undefined' && incomingClassName ? { className: incomingClassName } : {};
+
     return React.createElement(ReactComponent, {
       ...withoutUnsafeProps(restProps, (name) => name in options.elementClass.prototype),
+      ...serverProps,
       ref: setRef,
     } as any);
   });
