@@ -111,6 +111,36 @@ describe('transform', () => {
 
     expect(transformed).toContain('stencilSafeProps$(props, { "online": "online", "onGestureStart": "on-gesture-start" })')
   })
+
+  it('should pass props named like standard HTML props to the component', async () => {
+    const source = (await esbuild.transform(
+      `import { MyComponent } from 'component-library-react'
+      export const App = () => <MyComponent maxLength={10} first="John" />`,
+      { loader: 'jsx', jsx: 'automatic', format: 'esm' }
+    )).code
+    const el: Record<string, unknown> = {}
+    let rendered = ''
+    const hydrateModule = {
+      renderToString: async (tpl: string, options: { beforeHydrate?: (doc: unknown) => void }) => {
+        rendered = tpl
+        options.beforeHydrate?.({ querySelector: () => el })
+        return {
+          html: ['<my-component class="hydrated">', '<template shadowrootmode="open">', '<div></div>', '</template>', '</my-component>'].join('\n'),
+          styles: [],
+        }
+      },
+    }
+
+    await transform(source, templatePath, {
+      from: 'component-library-react',
+      module: Promise.resolve({ MyComponent: () => null }),
+      hydrateModule: Promise.resolve(hydrateModule),
+    })
+
+    // `maxlength` isn't the attribute of a `maxLength` Stencil prop (`max-length`), so it's set as a property
+    expect(rendered).toContain('first="John"')
+    expect(el).toEqual({ maxLength: 10 })
+  })
 })
 
 describe('transform wrapper element', () => {
