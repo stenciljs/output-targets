@@ -93,6 +93,7 @@ export interface SsrInputs {
  * @param ssr When set, the wrapper writes its inputs as attributes during server rendering.
  * `attributes` maps the inputs whose attribute isn't the dash-cased prop name to that attribute,
  * and `refs` lists the inputs whose every value goes through `ssrProp()`.
+ * @param docs The JSDoc of the Stencil component, copied to the generated class.
  * @returns The component declaration as a string.
  */
 export const createAngularComponentDefinition = (
@@ -103,7 +104,8 @@ export const createAngularComponentDefinition = (
   standalone = false,
   inlineComponentProps: readonly ComponentCompilerProperty[] = [],
   events: readonly ComponentCompilerEvent[] = [],
-  ssr?: SsrInputs
+  ssr?: SsrInputs,
+  docs?: CompilerJsDoc
 ) => {
   const tagNameAsPascal = dashToPascalCase(tagName);
 
@@ -178,7 +180,10 @@ export const createAngularComponentDefinition = (
    * uses the inputs property to define the inputs of the component instead of
    * having to use the @Input decorator (and manually define the type and default value).
    */
-  const output = `@ProxyCmp({${proxyCmpOptions.join(',')}\n})
+  // createDocComment indents for class members, the class itself starts at column 0
+  const classComment = docs ? createDocComment(docs).replace(/^ {3}/gm, ' ') : '';
+
+  const output = `${classComment ? `${classComment}\n` : ''}@ProxyCmp({${proxyCmpOptions.join(',')}\n})
 @Component({
   selector: '${tagName}',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -271,7 +276,7 @@ const createDocComment = (doc: CompilerJsDoc) => {
     return '';
   }
   return `/**
-   * ${doc.text}${doc.tags.length > 0 ? ' ' : ''}${doc.tags.map((tag) => `@${tag.name} ${tag.text}`)}
+   * ${doc.text}${doc.tags.length > 0 ? ' ' : ''}${doc.tags.map((tag) => `@${tag.name} ${tag.text}`).join('\n   * ')}
    */`;
 };
 
