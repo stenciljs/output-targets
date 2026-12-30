@@ -190,8 +190,8 @@ export class MyComponent {
 })
 export class MyComponent {
   protected el: HTMLMyComponentElement;
-  @Output() myOutput = new EventEmitter<MyComponentCustomEvent<any>>();
-  @Output() myOtherOutput = new EventEmitter<MyComponentCustomEvent<any>>();
+  @Output('my-output') myOutput = new EventEmitter<MyComponentCustomEvent<any>>();
+  @Output('my-other-output') myOtherOutput = new EventEmitter<MyComponentCustomEvent<any>>();
   constructor(c: ChangeDetectorRef, r: ElementRef, protected z: NgZone) {
     c.detach();
     this.el = r.nativeElement;
@@ -211,8 +211,26 @@ export class MyComponent {
       );
 
       expect(component).toContain("outputs: ['mySlashEvent: my/slash-event']");
-      expect(component).toContain('@Output() mySlashEvent = new EventEmitter<MyComponentCustomEvent<any>>();');
+      expect(component).toContain("@Output('my/slash-event') mySlashEvent = new EventEmitter<MyComponentCustomEvent<any>>();");
       expect(component).not.toContain('@Output() my/slash-event');
+    });
+
+    it('aliases a hyphenated event name on the @Output decorator', () => {
+      const component = createAngularComponentDefinition(
+        'my-component',
+        [],
+        [],
+        false,
+        false,
+        [],
+        [createMockEvent('my-kebab-event')]
+      );
+
+      expect(component).toContain("outputs: ['myKebabEvent: my-kebab-event']");
+      expect(component).toContain(
+        "@Output('my-kebab-event') myKebabEvent = new EventEmitter<MyComponentCustomEvent<any>>();"
+      );
+      expect(component).not.toContain('@Output() myKebabEvent');
     });
 
     it('emits a bare output for an event name that is already a valid identifier', () => {
@@ -229,6 +247,7 @@ export class MyComponent {
       expect(component).toContain("outputs: ['myEvent'],");
       expect(component).not.toContain('myEvent: myEvent');
       expect(component).toContain('@Output() myEvent = new EventEmitter<MyComponentCustomEvent<any>>();');
+      expect(component).not.toContain("@Output('myEvent')");
     });
 
     it.each(['my-event-', 'my.event', 'my:event', '2fa-event'])(
@@ -412,8 +431,8 @@ export class MyComponent {
 })
 export class MyComponent {
   protected el: HTMLMyComponentElement;
-  @Output() myOutput = new EventEmitter<MyComponentCustomEvent<any>>();
-  @Output() myOtherOutput = new EventEmitter<MyComponentCustomEvent<any>>();
+  @Output('my-output') myOutput = new EventEmitter<MyComponentCustomEvent<any>>();
+  @Output('my-other-output') myOtherOutput = new EventEmitter<MyComponentCustomEvent<any>>();
   constructor(c: ChangeDetectorRef, r: ElementRef, protected z: NgZone) {
     c.detach();
     this.el = r.nativeElement;

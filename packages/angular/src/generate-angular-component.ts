@@ -192,7 +192,8 @@ export const createAngularComponentDefinition = (
   const outputDeclarations = publicEvents.map((event) => {
     const outputPropertyName = toOutputPropertyName(event.name);
     const outputType = `EventEmitter<${tagNameAsPascal}CustomEvent<${formatOutputType(tagNameAsPascal, event)}>>`;
-    return `@Output() ${outputPropertyName} = new ${outputType}();`;
+    const outputAlias = outputPropertyName === event.name ? '' : `'${event.name}'`;
+    return `@Output(${outputAlias}) ${outputPropertyName} = new ${outputType}();`;
   });
 
   const propertiesDeclarationText = [

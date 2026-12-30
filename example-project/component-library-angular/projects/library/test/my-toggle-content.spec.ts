@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Component } from '@angular/core';
+import { Component, reflectComponentType } from '@angular/core';
 import { By } from '@angular/platform-browser';
 import { MyToggleContent } from '../src/public-api';
 
@@ -40,5 +40,12 @@ describe('MyToggleContent', () => {
     expect(component.eventReceived).toBe(event);
     expect(component.eventReceived).toBeInstanceOf(CustomEvent);
     expect((component.eventReceived as CustomEvent<string>).detail).toBe('clicked');
+  });
+
+  it('registers the hyphenated event name as the public output name', () => {
+    expect(reflectComponentType(MyToggleContent)!.outputs).toContainEqual({
+      propName: 'myKebabEvent',
+      templateName: 'my-kebab-event',
+    });
   });
 });

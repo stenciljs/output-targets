@@ -1338,7 +1338,7 @@ export class MyToggleContent {
   protected el: HTMLMyToggleContentElement;
   
   set visible(_: Components.MyToggleContent['visible']) {};
-  @Output() myKebabEvent = new EventEmitter<MyToggleContentCustomEvent<string>>();
+  @Output('my-kebab-event') myKebabEvent = new EventEmitter<MyToggleContentCustomEvent<string>>();
   constructor(c: ChangeDetectorRef, r: ElementRef, protected z: NgZone) {
     c.detach();
     this.el = r.nativeElement;
