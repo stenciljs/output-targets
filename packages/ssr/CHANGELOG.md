@@ -1,3 +1,11 @@
+## [0.4.1](https://github.com/stenciljs/output-targets/compare/@stencil/ssr@0.4.0...@stencil/ssr@0.4.1) (2026-12-02)
+
+
+### :bug: Bug Fix
+
+* **ssr:** drop unsafe spread props from pre-rendered wrappers ([#895](https://github.com/stenciljs/output-targets/issues/895)) ([b52135f](https://github.com/stenciljs/output-targets/commit/b52135fbff3be63e46616deed05347726fc7ae6a))
+
+
 ## [0.4.0](https://github.com/stenciljs/output-targets/compare/@stencil/ssr@0.3.2...@stencil/ssr@0.4.0) (2026-06-25)
 
 

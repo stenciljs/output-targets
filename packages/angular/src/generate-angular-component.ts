@@ -119,6 +119,16 @@ function formatInputs(inputs: readonly ComponentInputProperty[]): string {
 }
 
 /**
+ * What a wrapper needs to write its inputs as attributes during server rendering.
+ */
+export interface SsrInputs {
+  /** Inputs whose attribute isn't the dash-cased prop name, mapped to that attribute. */
+  attributes: Record<string, string>;
+  /** Inputs whose every value goes through `ssrProp()`: no attribute, or not a primitive type. */
+  refs: string[];
+}
+
+/**
  * Creates an Angular component declaration from formatted Stencil compiler metadata.
  *
  * @param tagName The tag name of the component.
@@ -128,6 +138,9 @@ function formatInputs(inputs: readonly ComponentInputProperty[]): string {
  * @param standalone Whether to define the component as a standalone component.
  * @param inlineComponentProps List of properties that should be inlined into the component definition.
  * @param events The events of the Stencil component for generating outputs.
+ * @param ssr When set, the wrapper writes its inputs as attributes during server rendering.
+ * `attributes` maps the inputs whose attribute isn't the dash-cased prop name to that attribute,
+ * and `refs` lists the inputs whose every value goes through `ssrProp()`.
  * @returns The component declaration as a string.
  */
 export const createAngularComponentDefinition = (
@@ -137,7 +150,8 @@ export const createAngularComponentDefinition = (
   includeImportCustomElements = false,
   standalone = false,
   inlineComponentProps: readonly ComponentCompilerProperty[] = [],
-  events: readonly ComponentCompilerEvent[] = []
+  events: readonly ComponentCompilerEvent[] = [],
+  ssr?: SsrInputs
 ) => {
   const tagNameAsPascal = dashToPascalCase(tagName);
   const publicEvents = events.filter((event) => !event.internal);
@@ -177,6 +191,14 @@ export const createAngularComponentDefinition = (
 
   if (hasMethods) {
     proxyCmpOptions.push(`\n  methods: [${formattedMethods}]`);
+  }
+
+  if (ssr && hasInputs) {
+    const ssrOptions = ['ssrProp'];
+    const attributes = Object.entries(ssr.attributes).map(([prop, attr]) => `'${prop}': '${attr}'`);
+    if (attributes.length) ssrOptions.push(`attributes: { ${attributes.join(', ')} }`);
+    if (ssr.refs.length) ssrOptions.push(`refs: [${formatToQuotedList(ssr.refs)}]`);
+    proxyCmpOptions.push(`\n  ssr: { ${ssrOptions.join(', ')} }`);
   }
 
   let standaloneOption = '';
@@ -223,7 +245,7 @@ export class ${tagNameAsPascal} {
   ${propertiesDeclarationText}
   constructor(c: ChangeDetectorRef, r: ElementRef, protected z: NgZone) {
     c.detach();
-    this.el = r.nativeElement;
+    this.el = r.nativeElement;${ssr && hasInputs ? '\n    markServer(this);' : ''}
   }
 }`;
 
@@ -315,6 +337,7 @@ const createDocComment = (doc: CompilerJsDoc) => {
  * @param events The events to generate the interface properties for.
  * @param componentCorePackage The component core package.
  * @param customElementsDir The custom elements directory.
+ * @param typesModule The module every component type is imported from (Stencil v5 only).
  * @returns The component interface type definition as a string.
  */
 export const createComponentTypeDefinition = (
@@ -322,7 +345,8 @@ export const createComponentTypeDefinition = (
   tagNameAsPascal: string,
   events: readonly ComponentCompilerEvent[],
   componentCorePackage: string,
-  customElementsDir?: string
+  customElementsDir?: string,
+  typesModule?: string
 ) => {
   const publicEvents = events.filter((ev) => !ev.internal);
 
@@ -330,6 +354,7 @@ export const createComponentTypeDefinition = (
     componentCorePackage,
     customElementsDir,
     outputType,
+    typesModule,
   });
   const eventTypes = publicEvents.map((event) =>
     createPropertyDeclaration(

@@ -19,6 +19,7 @@ import {
   createAngularComponentDefinition,
   createComponentTypeDefinition,
   INPUT_TRANSFORM_FUNCTION,
+  type SsrInputs,
 } from './generate-angular-component';
 import { generateAngularDirectivesFile } from './generate-angular-directives-file';
 import generateValueAccessors from './generate-value-accessors';
@@ -26,6 +27,55 @@ import { generateAngularModuleForComponent } from './generate-angular-modules';
 import { generateTransformTagScript } from './generate-transformtag-script';
 
 const filterInternalProps = (prop: { name: string; internal: boolean }) => !prop.internal;
+
+/**
+ * Stencil's own prop name to attribute name conversion (`prop1` -> `prop-1`).
+ */
+const toDashCase = (str: string): string =>
+  str
+    .replace(/([A-Z0-9])/g, (match) => ` ${match[0]}`)
+    .trim()
+    .split(' ')
+    .join('-')
+    .toLowerCase();
+
+/**
+ * With `ssrPropModule` set, what the wrapper needs to write its inputs as attributes during
+ * server rendering. Otherwise `undefined`.
+ *
+ * Stencil only converts an attribute for a prop typed exactly `string`, `number` or `boolean`. Any
+ * other prop (`any`, which covers mixed unions like `string | boolean`, or `unknown`) gets the
+ * attribute's string as it is, so it's a ref: every value goes through `ssrProp()`. So is a prop
+ * with no attribute, which Stencil never reads.
+ */
+const LITERAL_ATTRIBUTE_TYPES: readonly string[] = ['string', 'number', 'boolean'];
+
+const getSsrInputs = (
+  outputTarget: OutputTargetAngular,
+  props: readonly ComponentCompilerProperty[]
+): SsrInputs | undefined => {
+  if (!outputTarget.ssrPropModule) return undefined;
+  const ssr: SsrInputs = { attributes: {}, refs: [] };
+  for (const prop of props) {
+    if (!prop.attribute || !LITERAL_ATTRIBUTE_TYPES.includes(prop.type)) ssr.refs.push(prop.name);
+    else if (prop.attribute !== toDashCase(prop.name)) ssr.attributes[prop.name] = prop.attribute;
+  }
+  return ssr;
+};
+
+/**
+ * Whether a component's wrapper has inputs: its properties and virtual properties.
+ */
+const hasInputs = (cmp: ComponentCompilerMeta) =>
+  (cmp.properties ?? []).some(filterInternalProps) || (cmp.virtualProperties ?? []).length > 0;
+
+/**
+ * The extra imports a proxy file needs for `ssrPropModule`.
+ */
+const getSsrImports = (outputTarget: OutputTargetAngular, components: readonly ComponentCompilerMeta[]) =>
+  outputTarget.ssrPropModule && components.some(hasInputs)
+    ? { componentLib: ['markServer'], source: `import { ssrProp } from '${outputTarget.ssrPropModule}';\n` }
+    : { componentLib: [], source: '' };
 
 /**
  * Whether a property declares an input transform.
@@ -74,6 +124,51 @@ const usesInputTransform = (components: readonly ComponentCompilerMeta[], boolea
     (cmpMeta.properties ?? []).filter(filterInternalProps).some((prop) => isTransformedProp(prop, booleanAttributes))
   );
 
+/**
+ * Whether the Stencil project generates a package.json `exports` map. Deep `dist/` imports are
+ * blocked for consumers then, so the proxies import through the map's entries instead
+ * (`<pkg>/<tag>`, `<pkg>/components`, `<pkg>/standalone`).
+ */
+export function usesExportMaps(config: Config): boolean {
+  // Stencil v5 only: v4's map has no `./components` or `./standalone` entry.
+  return isStencilV5(config) && config.generateExportMaps === true;
+}
+
+function isStencilV5(config: Config): boolean {
+  return (config.outputTargets || []).some((o: any) =>
+    ['loader-bundle', 'standalone', 'ssr', 'types'].includes(o.type)
+  );
+}
+
+/**
+ * For Stencil v5 only, use the `types/components.d.ts`
+ */
+function getEventTypesModule(config: Config, outputTarget: OutputTargetAngular): string | undefined {
+  return isStencilV5(config) && outputTarget.componentCorePackage
+    ? getPathToComponentTypes(config, outputTarget)
+    : undefined;
+}
+
+/**
+ * The module specifier a proxy imports a component's `defineCustomElement` from.
+ */
+function getComponentModule(config: Config, outputTarget: OutputTargetAngular, tagName: string): string {
+  const basePkg = normalizePath(outputTarget.componentCorePackage!);
+  if (usesExportMaps(config)) {
+    return `${basePkg}/${tagName}`;
+  }
+  return `${basePkg}/${outputTarget.customElementsDir}/${tagName}.js`;
+}
+
+/**
+ * The relative import of the project's own `components.d.ts`, for when there's no
+ * `componentCorePackage`. Only resolved when needed: package.json may have no `types` field.
+ */
+function getComponentsTypeFile(pkgData: PackageJSON, outputTarget: OutputTargetAngular, rootDir: string): string {
+  const dtsFilePath = path.join(rootDir, path.dirname(pkgData.types), GENERATED_DTS);
+  return relativeImport(outputTarget.directivesProxyFile, dtsFilePath, '.d.ts');
+}
+
 export async function angularDirectiveProxyOutput(
   compilerCtx: CompilerCtx,
   outputTarget: OutputTargetAngular,
@@ -118,33 +213,7 @@ export async function angularDirectiveProxyOutput(
 
   // Generate transformer script if transformTag is enabled
   if (outputTarget.transformTag) {
-    // Read the Angular library's package.json to get its name
-    // directivesProxyFile is like: projects/library/src/directives/proxies.ts
-    // We need to go up to: projects/library/package.json
-    const angularLibraryDir = path.dirname(path.dirname(path.dirname(outputTarget.directivesProxyFile)));
-    const angularPkgJsonPath = path.join(angularLibraryDir, 'package.json');
-    let angularPackageName = '';
-
-    try {
-      const angularPkgJson = JSON.parse(await compilerCtx.fs.readFile(angularPkgJsonPath));
-      if (angularPkgJson.name) {
-        angularPackageName = angularPkgJson.name;
-      }
-    } catch (e) {
-      throw new Error(
-        `Could not read Angular library package.json at ${angularPkgJsonPath}. ` +
-          `The package name is required to generate the transformTag patch script.`
-      );
-    }
-
-    if (!angularPackageName) {
-      throw new Error(
-        `Angular library package.json at ${angularPkgJsonPath} does not have a "name" field. ` +
-          `The package name is required to generate the transformTag patch script.`
-      );
-    }
-
-    tasks.push(generateTransformTagScript(compilerCtx, filteredComponents, outputTarget, angularPackageName));
+    tasks.push(generateTransformTagScript(compilerCtx, filteredComponents, outputTarget, usesExportMaps(config)));
   }
 
   await Promise.all(tasks);
@@ -182,10 +251,7 @@ export function generateProxies(
   rootDir: string,
   config: Config
 ) {
-  const distTypesDir = path.dirname(pkgData.types);
-  const dtsFilePath = path.join(rootDir, distTypesDir, GENERATED_DTS);
   const { outputType } = outputTarget;
-  const componentsTypeFile = relativeImport(outputTarget.directivesProxyFile, dtsFilePath, '.d.ts');
   const includeSingleComponentAngularModules = outputType === OutputTypes.Scam;
   const isCustomElementsBuild = isOutputTypeCustomElementsBuild(outputType!);
   const isStandaloneBuild = outputType === OutputTypes.Standalone;
@@ -205,7 +271,8 @@ export function generateProxies(
   /**
    * The collection of named imports from the angular-component-lib/utils.
    */
-  const componentLibImports = ['ProxyCmp'];
+  const ssrImports = getSsrImports(outputTarget, components);
+  const componentLibImports = ['ProxyCmp', ...ssrImports.componentLib];
 
   /**
    * The input transform lives in its own module so that it carries no runtime imports.
@@ -237,7 +304,7 @@ ${createImportStatement(componentLibImports, './angular-component-lib/utils')}${
   const generateTypeImports = () => {
     const importLocation = outputTarget.componentCorePackage
       ? getPathToComponentTypes(config, outputTarget)
-      : normalizePath(componentsTypeFile);
+      : normalizePath(getComponentsTypeFile(pkgData, outputTarget, rootDir));
     return `import ${isCustomElementsBuild ? 'type ' : ''}{ ${IMPORT_TYPES} } from '${importLocation}';\n`;
   };
 
@@ -255,9 +322,11 @@ ${createImportStatement(componentLibImports, './angular-component-lib/utils')}${
     const cmpImports = components.map((component) => {
       const pascalImport = dashToPascalCase(component.tagName);
 
-      return `import { defineCustomElement as define${pascalImport} } from '${normalizePath(
-        outputTarget.componentCorePackage
-      )}/${outputTarget.customElementsDir}/${component.tagName}.js';`;
+      return `import { defineCustomElement as define${pascalImport} } from '${getComponentModule(
+        config,
+        outputTarget,
+        component.tagName
+      )}';`;
     });
 
     sourceImports = cmpImports.join('\n');
@@ -305,7 +374,8 @@ ${createImportStatement(componentLibImports, './angular-component-lib/utils')}${
       isCustomElementsBuild,
       isStandaloneBuild,
       inlineComponentProps,
-      cmpMeta.events || []
+      cmpMeta.events || [],
+      getSsrInputs(outputTarget, internalProps)
     );
     const moduleDefinition = generateAngularModuleForComponent(cmpMeta.tagName);
     const componentTypeDefinition = createComponentTypeDefinition(
@@ -313,7 +383,8 @@ ${createImportStatement(componentLibImports, './angular-component-lib/utils')}${
       tagNameAsPascal,
       cmpMeta.events,
       componentCorePackage,
-      customElementsDir
+      customElementsDir,
+      getEventTypesModule(config, outputTarget)
     );
 
     proxyFileOutput.push(componentDefinition, '\n');
@@ -323,7 +394,13 @@ ${createImportStatement(componentLibImports, './angular-component-lib/utils')}${
     proxyFileOutput.push(componentTypeDefinition, '\n');
   }
 
-  const final: string[] = [imports, typeImports, sourceImports, ...proxyFileOutput];
+  const final: string[] = [
+    imports,
+    typeImports,
+    sourceImports,
+    ...(ssrImports.source ? [ssrImports.source] : []),
+    ...proxyFileOutput,
+  ];
 
   return final.join('\n') + '\n';
 }
@@ -339,9 +416,6 @@ export function generateComponentProxy(
   config: Config
 ) {
   const { outputType, componentCorePackage, customElementsDir } = outputTarget;
-  const distTypesDir = path.dirname(pkgData.types);
-  const dtsFilePath = path.join(rootDir, distTypesDir, GENERATED_DTS);
-  const componentsTypeFile = relativeImport(outputTarget.directivesProxyFile, dtsFilePath, '.d.ts');
   const includeSingleComponentAngularModules = outputType === OutputTypes.Scam;
   const isCustomElementsBuild = isOutputTypeCustomElementsBuild(outputType!);
   const isStandaloneBuild = outputType === OutputTypes.Standalone;
@@ -360,7 +434,8 @@ export function generateComponentProxy(
 
   const booleanAttributes = outputTarget.booleanAttributes === true;
 
-  const componentLibImports = ['ProxyCmp'];
+  const ssrImports = getSsrImports(outputTarget, [cmpMeta]);
+  const componentLibImports = ['ProxyCmp', ...ssrImports.componentLib];
 
   // The input transform lives in its own module so that it carries no runtime imports.
   let transformImport = '';
@@ -377,15 +452,17 @@ ${createImportStatement(componentLibImports, './angular-component-lib/utils')}${
   // Type imports
   const importLocation = componentCorePackage
     ? getPathToComponentTypes(config, outputTarget)
-    : normalizePath(componentsTypeFile);
+    : normalizePath(getComponentsTypeFile(pkgData, outputTarget, rootDir));
   const typeImports = `import ${isCustomElementsBuild ? 'type ' : ''}{ ${IMPORT_TYPES} } from '${importLocation}';\n`;
 
   // defineCustomElement import
   let sourceImport = '';
   if (isCustomElementsBuild && componentCorePackage !== undefined) {
-    sourceImport = `import { defineCustomElement as define${tagNameAsPascal} } from '${normalizePath(
-      componentCorePackage
-    )}/${customElementsDir}/${cmpMeta.tagName}.js';\n`;
+    sourceImport = `import { defineCustomElement as define${tagNameAsPascal} } from '${getComponentModule(
+      config,
+      outputTarget,
+      cmpMeta.tagName
+    )}';\n`;
   }
 
   // Generate component definition
@@ -415,7 +492,8 @@ ${createImportStatement(componentLibImports, './angular-component-lib/utils')}${
     isCustomElementsBuild,
     isStandaloneBuild,
     inlineComponentProps,
-    cmpMeta.events || []
+    cmpMeta.events || [],
+    getSsrInputs(outputTarget, internalProps)
   );
 
   const moduleDefinition = generateAngularModuleForComponent(cmpMeta.tagName);
@@ -425,7 +503,8 @@ ${createImportStatement(componentLibImports, './angular-component-lib/utils')}${
     tagNameAsPascal,
     cmpMeta.events,
     componentCorePackage,
-    customElementsDir
+    customElementsDir,
+    getEventTypesModule(config, outputTarget)
   );
 
   const proxyFileOutput = [componentDefinition, '\n'];
@@ -434,7 +513,13 @@ ${createImportStatement(componentLibImports, './angular-component-lib/utils')}${
   }
   proxyFileOutput.push(componentTypeDefinition, '\n');
 
-  const final: string[] = [imports, typeImports, sourceImport, ...proxyFileOutput];
+  const final: string[] = [
+    imports,
+    typeImports,
+    sourceImport,
+    ...(ssrImports.source ? [ssrImports.source] : []),
+    ...proxyFileOutput,
+  ];
 
   return final.join('\n') + '\n';
 }
@@ -465,6 +550,11 @@ export function generateBarrelFile(components: ComponentCompilerMeta[], outputTa
 
 export function getPathToComponentTypes(config: Config, outputTarget: OutputTargetAngular): string {
   const basePkg = outputTarget.componentCorePackage || '';
+
+  // for Stencil v5 use the `<pkg>/components` export entry when `generateExportMaps` is enabled
+  if (usesExportMaps(config)) {
+    return `${normalizePath(basePkg)}/components`;
+  }
 
   // in v5, all types (including components.d.ts) are generated in the dist/types directory
   const typesTarget = config.outputTargets?.find((o: any) => o.type === 'types') as any;

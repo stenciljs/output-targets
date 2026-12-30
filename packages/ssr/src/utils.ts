@@ -2,7 +2,7 @@ import { print } from 'recast';
 import { namedTypes, NodePath } from 'ast-types';
 import type { ParsedStaticImport } from 'mlly';
 
-import { STYLE_ATTR_REGEX } from './constants.js';
+import { EVENT_HANDLER_ATTRIBUTES, STYLE_ATTR_REGEX } from './constants.js';
 import type { TransformOptions } from './types.js';
 
 export interface StyleObject {
@@ -10,6 +10,79 @@ export interface StyleObject {
 }
 
 const suppressHydrationWarning = 'suppressHydrationWarning={true}';
+
+// Emitted into each transformed module. Drops spread props that React would turn into markup or an
+// inline handler on a custom element. A declared `on*` prop keeps its primitive value under its attribute
+// name, which can't be a handler. Objects get dropped since React 18 stringifies them into the attribute.
+export const SAFE_PROPS_HELPER = `const stencilSafeProps$ = (props, declared = {}) => {
+  const safeProps = {};
+  for (const [name, value] of Object.entries(props)) {
+    if (name === 'innerHTML' || name === 'outerHTML') {
+      continue;
+    }
+    if (/^on/i.test(name) && typeof value !== 'function') {
+      if (Object.prototype.hasOwnProperty.call(declared, name) && (value === null || typeof value !== 'object')) {
+        safeProps[declared[name]] = value;
+      }
+      continue;
+    }
+    safeProps[name] = value;
+  }
+  return safeProps;
+};`;
+
+/**
+ * Map a hydrated element's declared `on*` props to their attribute names. Stencil defines a prop and its
+ * attribute with the same accessor, which is how they get paired. Props with no attribute, or whose
+ * attribute is an event handler, are left out.
+ *
+ * @param element - The hydrated element
+ * @returns The declared `on*` prop names mapped to their attribute names
+ */
+export function getDeclaredOnPropAttributes(element: object): Record<string, string> {
+  const propByGetter = new Map<unknown, string>();
+  const attributeByProp: Record<string, string | undefined> = {};
+  for (const name of Object.getOwnPropertyNames(element)) {
+    // Every prop without an explicit attribute name writes to this one key, so it can't be paired.
+    if (name === 'undefined') {
+      continue;
+    }
+    const getter = Object.getOwnPropertyDescriptor(element, name)?.get;
+    if (!getter) {
+      continue;
+    }
+    const prop = propByGetter.get(getter);
+    if (prop === undefined) {
+      propByGetter.set(getter, name);
+      attributeByProp[name] = undefined;
+    } else {
+      attributeByProp[prop] = name;
+    }
+  }
+
+  const declared: Record<string, string> = {};
+  for (const [prop, pairedAttribute] of Object.entries(attributeByProp)) {
+    if (!/^on/i.test(prop)) {
+      continue;
+    }
+    // Unpaired, the attribute is the prop name itself, unless it's camelCase. Then there's no attribute
+    // at all, like a callback prop.
+    const attribute = pairedAttribute ?? (prop === prop.toLowerCase() ? prop : undefined);
+    if (!attribute) {
+      continue;
+    }
+    // Handler attribute names never contain a hyphen.
+    if (attribute.includes('-') || !isEventHandlerAttribute(attribute, element)) {
+      declared[prop] = attribute;
+    }
+  }
+  return declared;
+}
+
+function isEventHandlerAttribute(name: string, element: object): boolean {
+  const lowerName = name.toLowerCase();
+  return EVENT_HANDLER_ATTRIBUTES.has(lowerName) || lowerName in Object.getPrototypeOf(element);
+}
 
 /**
  * Convert a style object expression to a plain JavaScript object
@@ -230,7 +303,8 @@ export function serializeScopedComponent(
   html: string[],
   identifier: string,
   styles: string[] = [],
-  strategy: TransformOptions['strategy'] = 'react'
+  strategy: TransformOptions['strategy'] = 'react',
+  declaredOnProps: Record<string, string> = {}
 ) {
   /**
    * If the component has no child nodes, we can just return a React element
@@ -249,12 +323,16 @@ export function serializeScopedComponent(
   /**
    * In most cases we directly render the component through a wrapper that injects the styles
    * tag into an extra container.
+   *
+   * A browser only assigns the direct children of a shadow host to a slot, so a `slot` prop has
+   * to be set on the wrapper as well. Otherwise the wrapper (not the component) is what the
+   * parent sees, and the component never ends up in the named slot it was passed to.
    */
   const directlyRenderedComponent = `\nconst ${identifier} = ({ children, ...props }) => {
-     return (<div style={{ display: 'contents' }} ${suppressHydrationWarning}>
+     return (<div style={{ display: 'contents' }} ${suppressHydrationWarning} slot={props.slot}>
        <style href={${JSON.stringify(styleId)}} precedence="stencil" id={${JSON.stringify(tagName)}} dangerouslySetInnerHTML={{ __html: ${JSON.stringify(styles.join('\n'))} }} />
 
-       ${cmpTag} {...props} ${suppressHydrationWarning} dangerouslySetInnerHTML={{ __html: \`${__html}\` }} />
+       ${cmpTag} ${safePropsSpread(declaredOnProps)} ${suppressHydrationWarning} dangerouslySetInnerHTML={{ __html: \`${__html}\` }} />
      </div>)
    }\n`;
 
@@ -299,7 +377,8 @@ export function serializeShadowComponent(
   html: string[],
   identifier: string,
   styleObject?: StyleObject,
-  strategy: TransformOptions['strategy'] = 'react'
+  strategy: TransformOptions['strategy'] = 'react',
+  declaredOnProps: Record<string, string> = {}
 ) {
   const cmpTagName = identifier.split('$')[0] as string;
   /**
@@ -348,7 +427,7 @@ export function serializeShadowComponent(
    */
   if (strategy === 'react') {
     return `const ${identifier} = ({ children, ...props }) => {
-      return ${htmlToJsxWithStyleObject(cmpTag, styleObject).slice(0, -1)} ${suppressHydrationWarning} {...props}>
+      return ${htmlToJsxWithStyleObject(cmpTag, styleObject).slice(0, -1)} ${suppressHydrationWarning} ${safePropsSpread(declaredOnProps)}>
         <template ${serializedTemplateAttributes}></template>
         {children}
       ${htmlToJsxWithStyleObject(cmpEndTag)}
@@ -401,10 +480,15 @@ export function serializeShadowComponent(
    *
    * Here we are wrapping the component into a new `div` with `display: contents` to ensure that
    * we can suppress hydration warnings.
+   *
+   * The `slot` prop is set on the wrapper too: slot assignment only considers the direct children of
+   * a shadow host, so without it a component passed to a named slot would be assigned (via its
+   * wrapper) to the default slot instead. It stays on the component as well because other code may
+   * look it up there (e.g. `querySelector('my-icon[slot="start"]')`).
    */
   const directlyRenderedComponent = `const ${identifier} = ({ children, ...props }) => {
     if (typeof window !== 'undefined') {
-      return <div style={{ display: 'contents' }} ${suppressHydrationWarning}>
+      return <div style={{ display: 'contents' }} ${suppressHydrationWarning} slot={props.slot}>
         <${cmpTagName} ${suppressHydrationWarning} {...props}>
           {children}
         </${cmpTagName}>
@@ -412,8 +496,8 @@ export function serializeShadowComponent(
     }
 
     return (
-      <div style={{ display: 'contents' }} ${suppressHydrationWarning}>
-        ${htmlToJsxWithStyleObject(cmpTag, styleObject).slice(0, -1)} ${suppressHydrationWarning} {...props}>
+      <div style={{ display: 'contents' }} ${suppressHydrationWarning} slot={props.slot}>
+        ${htmlToJsxWithStyleObject(cmpTag, styleObject).slice(0, -1)} ${suppressHydrationWarning} ${safePropsSpread(declaredOnProps)}>
           <template ${serializedTemplateAttributes}></template>
           {children}
         ${htmlToJsxWithStyleObject(cmpEndTag)}
@@ -422,6 +506,12 @@ export function serializeShadowComponent(
   }`;
 
   return `${directlyRenderedComponent}\n${dynamicRenderedComponent}`;
+}
+
+function safePropsSpread(declaredOnProps: Record<string, string>): string {
+  return Object.keys(declaredOnProps).length > 0
+    ? `{...stencilSafeProps$(props, ${JSON.stringify(declaredOnProps)})}`
+    : '{...stencilSafeProps$(props)}';
 }
 
 /**
