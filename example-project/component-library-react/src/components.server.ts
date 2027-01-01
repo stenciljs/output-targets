@@ -35,7 +35,7 @@ import { MyRange as MyRangeElement } from 'component-library/components/my-range
 import { MyToggle as MyToggleElement } from 'component-library/components/my-toggle.js';
 import { MyToggleContent as MyToggleContentElement } from 'component-library/components/my-toggle-content.js';
 import { MyTransformTest as MyTransformTestElement } from 'component-library/components/my-transform-test.js';
-import type { MyButtonCustomEvent, MyButtonScopedCustomEvent, CheckboxChangeEventDetail, CheckboxChangeNestedEventDetail, MyCheckboxCustomEvent, MyComponentCustomEvent, IMyComponent, MyComponentScopedCustomEvent, MyCounterCustomEvent, InputChangeEventDetail, MyInputCustomEvent, MyInputScopedCustomEvent, OverlayEventDetail, MyPopoverCustomEvent, MyRadioCustomEvent, RadioGroupChangeEventDetail, MyRadioGroupCustomEvent, RangeChangeEventDetail, MyRangeCustomEvent } from 'component-library';
+import type { MyButtonCustomEvent, MyButtonScopedCustomEvent, CheckboxChangeEventDetail, CheckboxChangeNestedEventDetail, MyCheckboxCustomEvent, MyComponentCustomEvent, IMyComponent, MyComponentScopedCustomEvent, MyCounterCustomEvent, InputChangeEventDetail, MyInputCustomEvent, MyInputScopedCustomEvent, OverlayEventDetail, MyPopoverCustomEvent, MyRadioCustomEvent, RadioGroupChangeEventDetail, MyRadioGroupCustomEvent, RangeChangeEventDetail, MyRangeCustomEvent, MyToggleContentCustomEvent } from 'component-library';
 import type { StencilReactComponent, EventName } from '@stencil/react-output-target/runtime';
 
 export const serializeShadowRoot: SerializeShadowRootOptions = {"scoped":["my-counter","my-button","my-component","my-radio"],"default":"declarative-shadow-dom"};
@@ -453,7 +453,9 @@ export const MyToggle: StencilReactComponent<MyToggleElement, MyToggleEvents, Co
     getTagTransformer,
 });
 
-export type MyToggleContentEvents = NonNullable<unknown>;
+export type MyToggleContentEvents = {
+  onMyKebabEvent: EventName<MyToggleContentCustomEvent<string>>
+};
 
 export const MyToggleContent: StencilReactComponent<MyToggleContentElement, MyToggleContentEvents, Components.MyToggleContent> = /*@__PURE__*/ createComponent<MyToggleContentElement, MyToggleContentEvents, Components.MyToggleContent>({
     tagName: 'my-toggle-content',

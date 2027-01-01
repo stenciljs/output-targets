@@ -34,7 +34,7 @@ import { MyRange as MyRangeElement, defineCustomElement as defineMyRange } from 
 import { MyToggle as MyToggleElement, defineCustomElement as defineMyToggle } from 'component-library/components/my-toggle.js';
 import { MyToggleContent as MyToggleContentElement, defineCustomElement as defineMyToggleContent } from 'component-library/components/my-toggle-content.js';
 import { MyTransformTest as MyTransformTestElement, defineCustomElement as defineMyTransformTest } from 'component-library/components/my-transform-test.js';
-import type { MyButtonCustomEvent, MyButtonScopedCustomEvent, CheckboxChangeEventDetail, CheckboxChangeNestedEventDetail, MyCheckboxCustomEvent, MyComponentCustomEvent, IMyComponent, MyComponentScopedCustomEvent, MyCounterCustomEvent, InputChangeEventDetail, MyInputCustomEvent, MyInputScopedCustomEvent, OverlayEventDetail, MyPopoverCustomEvent, MyRadioCustomEvent, RadioGroupChangeEventDetail, MyRadioGroupCustomEvent, RangeChangeEventDetail, MyRangeCustomEvent } from 'component-library';
+import type { MyButtonCustomEvent, MyButtonScopedCustomEvent, CheckboxChangeEventDetail, CheckboxChangeNestedEventDetail, MyCheckboxCustomEvent, MyComponentCustomEvent, IMyComponent, MyComponentScopedCustomEvent, MyCounterCustomEvent, InputChangeEventDetail, MyInputCustomEvent, MyInputScopedCustomEvent, OverlayEventDetail, MyPopoverCustomEvent, MyRadioCustomEvent, RadioGroupChangeEventDetail, MyRadioGroupCustomEvent, RangeChangeEventDetail, MyRangeCustomEvent, MyToggleContentCustomEvent } from 'component-library';
 import type { StencilReactComponent, EventName } from '@stencil/react-output-target/runtime';
 
 export type MyButtonEvents = {
@@ -371,14 +371,18 @@ export const MyToggle: StencilReactComponent<MyToggleElement, MyToggleEvents, Co
     transformTag,
 });
 
-export type MyToggleContentEvents = NonNullable<unknown>;
+export type MyToggleContentEvents = {
+  onMyKebabEvent: EventName<MyToggleContentCustomEvent<string>>
+};
 
 export const MyToggleContent: StencilReactComponent<MyToggleContentElement, MyToggleContentEvents, Components.MyToggleContent> = /*@__PURE__*/ createComponent<MyToggleContentElement, MyToggleContentEvents, Components.MyToggleContent>({
     tagName: 'my-toggle-content',
     elementClass: MyToggleContentElement,
     // @ts-ignore - ignore potential React type mismatches between the Stencil Output Target and your project.
     react: React,
-    events: {} as MyToggleContentEvents,
+    events: {
+      onMyKebabEvent: 'my-kebab-event'
+    } as MyToggleContentEvents,
     defineCustomElement: defineMyToggleContent,
     transformTag,
 });
